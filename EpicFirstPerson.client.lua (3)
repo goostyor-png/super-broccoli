@@ -1,0 +1,5009 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+local SoundService = game:GetService("SoundService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local Lighting = game:GetService("Lighting")
+
+local LocalPlayer = Players.LocalPlayer
+local CurrentCamera = Workspace.CurrentCamera
+
+local V3 = Vector3.new
+local V2 = Vector2.new
+local CF = CFrame.new
+local ANG = CFrame.Angles
+local PI = math.pi
+local TAU = PI * 2
+local sin = math.sin
+local cos = math.cos
+local abs = math.abs
+local min = math.min
+local max = math.max
+local floor = math.floor
+local sqrt = math.sqrt
+local atan2 = math.atan2
+local asin = math.asin
+local exp = math.exp
+local noise = math.noise
+local rand = math.random
+local rad = math.rad
+
+local CFG = {
+	Camera = {
+		BaseFOV = 80,
+		MinFOV = 65,
+		MaxFOV = 105,
+		SprintFOVBoost = 11,
+		ZoomFOV = 42,
+		FallFOVBoost = 10,
+		DynamicFOV = true,
+		Sensitivity = 0.0050,
+		MinSensitivity = 0.0015,
+		MaxSensitivity = 0.0120,
+		MouseScale = 0.55,
+		ZoomSensScale = 0.50,
+		Smoothness = 0.35,
+		InvertY = false,
+		PitchLimit = rad(86),
+		FreeLookLimit = rad(105),
+		ShakeScale = 1.0,
+		BobbingScale = 1.0,
+		MaxShakeScale = 1.5,
+		EyeForward = 0.42,
+		EyeDownForward = 0.58,
+		EyeDownUp = 0.11,
+		HeadHeightMin = 1.2,
+		HeadHeightMax = 3.0,
+		DefaultEyeHeight = 1.55,
+	},
+	Movement = {
+		SprintMultiplier = 1.42,
+		CrouchSpeedScale = 0.44,
+		ExhaustedSpeedScale = 0.82,
+		SprintIdleTimeout = 0.50,
+		TurnInPlaceThreshold = 0.62,
+		TurnShuffleDuration = 0.24,
+		SlopeRayLength = 6.5,
+		WallBraceRayLength = 1.75,
+		AirDragRate = 0.90,
+		BodyTurnRate = 16.0,
+	},
+	Parkour = {
+		SlideSpeed = 42,
+		SlideMinSpeed = 16,
+		SlideDuration = 0.68,
+		SlideCooldown = 0.45,
+		SlideSlopeBoost = 26,
+		SlideStaminaCost = 7,
+		DashSpeed = 54,
+		DashDuration = 0.18,
+		DashCooldown = 1.15,
+		DashStaminaCost = 15,
+		VaultMinHeight = 1.1,
+		VaultMaxHeight = 5.2,
+		VaultDuration = 0.28,
+		MantleDuration = 0.36,
+		VaultForwardReach = 3.1,
+		WallRunMaxTime = 1.45,
+		WallRunSpeed = 29,
+		WallRunMaxFall = 3.5,
+		WallRunReach = 2.5,
+		WallRunCooldown = 0.35,
+		WallRunStaminaRate = 10.0,
+		WallJumpUp = 42,
+		WallJumpOut = 34,
+		WallJumpForward = 22,
+		RollFallThreshold = 46,
+		RollDuration = 0.46,
+		AutoRoll = true,
+		EnableSlide = true,
+		EnableWallRun = true,
+		EnableLedgeGrab = true,
+		EnableStepUp = true,
+		StepUpMaxHeight = 1.65,
+		StepUpReach = 1.85,
+		EnableWallSlide = true,
+		WallSlideMinFall = -18,
+		WallSlideMaxFall = -22,
+		LedgeGrabCooldown = 0.60,
+		LedgeShimmySpeed = 5.2,
+		LedgeStaminaRate = 7.5,
+		LedgePullStaminaCost = 8,
+	},
+	Stamina = {
+		Max = 100,
+		SprintDrain = 7.2,
+		JumpCost = 5.0,
+		RegenRate = 17.0,
+		CrouchRegenRate = 25.0,
+		RegenDelay = 0.75,
+		ExhaustedThreshold = 0.1,
+		RecoveryThreshold = 20.0,
+		Stage1Threshold = 50.0,
+		Stage2Threshold = 25.0,
+	},
+	Audio = {
+		MasterVolume = 1.0,
+		FootstepVolume = 1.0,
+		BreathVolume = 1.0,
+		ReverbStrength = 0.75,
+		FootstepBaseVol = 0.28,
+		FootstepSprintBoost = 0.16,
+		WindSpeedThreshold = 24,
+		WindMaxSpeed = 85,
+		HurtMuffleDuration = 1.6,
+		ReverbRayReach = 28,
+	},
+	Lean = {
+		Enabled = true,
+		Offset = 1.15,
+		Angle = rad(15),
+		TorsoTilt = 0.26,
+		SpeedScale = 0.72,
+	},
+	Visuals = {
+		Crosshair = true,
+		AccentColor = Color3.fromRGB(92, 236, 214),
+		WhiteColor = Color3.new(1, 1, 1),
+		DarkColor = Color3.fromRGB(12, 14, 20),
+		PanelColor = Color3.fromRGB(16, 19, 27),
+		AccentDarkColor = Color3.fromRGB(14, 56, 52),
+		WarnColor = Color3.fromRGB(255, 196, 86),
+		DangerColor = Color3.fromRGB(255, 92, 92),
+		ButtonOpacity = 1.0,
+		ButtonScale = 1.0,
+		ShowStatusHUD = true,
+		FlashlightRange = 68,
+		FlashlightAngle = 52,
+		FlashlightBrightness = 2.6,
+		FlashlightColor = Color3.fromRGB(255, 246, 228),
+	},
+}
+
+local MAT_SOUNDS = {
+	[Enum.Material.Grass]         = {
+		ids = {
+			"rbxassetid://9064714296",
+			"rbxassetid://7003103812",
+			"rbxassetid://3477461956",
+		},
+		vol = 0.95,
+		pitch = 1.00,
+	},
+	[Enum.Material.LeafyGrass]    = {
+		ids = {
+			"rbxassetid://9064714296",
+			"rbxassetid://3477461956",
+		},
+		vol = 0.92,
+		pitch = 1.03,
+	},
+	[Enum.Material.Metal]         = {
+		ids = {
+			"rbxassetid://9064974448",
+			"rbxassetid://3477114901",
+			"rbxassetid://379482691",
+		},
+		vol = 1.05,
+		pitch = 1.00,
+	},
+	[Enum.Material.DiamondPlate]  = {
+		ids = {
+			"rbxassetid://9064974448",
+			"rbxassetid://3477114901",
+		},
+		vol = 1.08,
+		pitch = 1.04,
+	},
+	[Enum.Material.CorrodedMetal] = {
+		ids = {
+			"rbxassetid://4871517596",
+			"rbxassetid://3477114901",
+		},
+		vol = 1.00,
+		pitch = 0.96,
+	},
+	[Enum.Material.Pebble]        = {
+		ids = {
+			"rbxassetid://9064853890",
+			"rbxassetid://3190903775",
+		},
+		vol = 1.00,
+		pitch = 1.02,
+	},
+	[Enum.Material.Ground]        = {
+		ids = {
+			"rbxassetid://9064853890",
+			"rbxassetid://9064714296",
+		},
+		vol = 0.95,
+		pitch = 0.97,
+	},
+	[Enum.Material.Wood]          = {
+		ids = {
+			"rbxassetid://9064822808",
+			"rbxassetid://174216216",
+		},
+		vol = 1.00,
+		pitch = 1.00,
+	},
+	[Enum.Material.WoodPlanks]    = {
+		ids = {
+			"rbxassetid://9065052688",
+			"rbxassetid://9126931417",
+		},
+		vol = 1.04,
+		pitch = 0.98,
+	},
+	[Enum.Material.Plastic]       = {
+		ids = {
+			"rbxassetid://9065069004",
+		},
+		vol = 0.88,
+		pitch = 1.02,
+	},
+	[Enum.Material.SmoothPlastic] = {
+		ids = {
+			"rbxassetid://9065069004",
+		},
+		vol = 0.85,
+		pitch = 1.05,
+	},
+	[Enum.Material.Granite]       = {
+		ids = {
+			"rbxassetid://9065069004",
+			"rbxassetid://9048713108",
+		},
+		vol = 0.98,
+		pitch = 1.00,
+	},
+	[Enum.Material.Marble]        = {
+		ids = {
+			"rbxassetid://833564121",
+			"rbxassetid://9065069004",
+		},
+		vol = 0.96,
+		pitch = 1.06,
+	},
+	[Enum.Material.Sand]          = {
+		ids = {
+			"rbxassetid://9126733408",
+			"rbxassetid://944090255",
+			"rbxassetid://336575096",
+		},
+		vol = 0.92,
+		pitch = 0.98,
+	},
+	[Enum.Material.Sandstone]     = {
+		ids = {
+			"rbxassetid://9048713108",
+			"rbxassetid://9126733408",
+		},
+		vol = 0.98,
+		pitch = 0.99,
+	},
+	[Enum.Material.Salt]          = {
+		ids = {
+			"rbxassetid://9126733408",
+		},
+		vol = 0.90,
+		pitch = 1.08,
+	},
+	[Enum.Material.Concrete]      = {
+		ids = {
+			"rbxassetid://9048713108",
+			"rbxassetid://3190903775",
+			"rbxassetid://481215525",
+		},
+		vol = 1.00,
+		pitch = 1.00,
+	},
+	[Enum.Material.Brick]         = {
+		ids = {
+			"rbxassetid://9048713108",
+			"rbxassetid://3190903775",
+		},
+		vol = 1.02,
+		pitch = 1.01,
+	},
+	[Enum.Material.Cobblestone]   = {
+		ids = {
+			"rbxassetid://9048713108",
+			"rbxassetid://3190903775",
+		},
+		vol = 1.04,
+		pitch = 0.97,
+	},
+	[Enum.Material.Asphalt]       = {
+		ids = {
+			"rbxassetid://5446226292",
+			"rbxassetid://9048713108",
+		},
+		vol = 1.00,
+		pitch = 1.00,
+	},
+	[Enum.Material.Pavement]      = {
+		ids = {
+			"rbxassetid://2599401908",
+			"rbxassetid://9048713108",
+		},
+		vol = 1.00,
+		pitch = 1.02,
+	},
+	[Enum.Material.Basalt]        = {
+		ids = {
+			"rbxassetid://9048713108",
+			"rbxassetid://9064853890",
+		},
+		vol = 1.02,
+		pitch = 0.95,
+	},
+	[Enum.Material.Rock]          = {
+		ids = {
+			"rbxassetid://9048713108",
+			"rbxassetid://9064853890",
+		},
+		vol = 1.04,
+		pitch = 0.94,
+	},
+	[Enum.Material.Limestone]     = {
+		ids = {
+			"rbxassetid://9048713108",
+		},
+		vol = 0.98,
+		pitch = 1.01,
+	},
+	[Enum.Material.CrackedLava]   = {
+		ids = {
+			"rbxassetid://9048713108",
+			"rbxassetid://9064853890",
+		},
+		vol = 1.06,
+		pitch = 0.90,
+	},
+	[Enum.Material.Slate]         = {
+		ids = {
+			"rbxassetid://6514572237",
+			"rbxassetid://944075408",
+		},
+		vol = 1.00,
+		pitch = 1.00,
+	},
+	[Enum.Material.Fabric]        = {
+		ids = {
+			"rbxassetid://4981969796",
+		},
+		vol = 0.78,
+		pitch = 0.96,
+	},
+	[Enum.Material.Foil]          = {
+		ids = {
+			"rbxassetid://4981969796",
+		},
+		vol = 0.85,
+		pitch = 1.12,
+	},
+	[Enum.Material.ForceField]    = {
+		ids = {
+			"rbxassetid://4981969796",
+		},
+		vol = 0.80,
+		pitch = 1.18,
+	},
+	[Enum.Material.Glass]         = {
+		ids = {
+			"rbxassetid://944075408",
+		},
+		vol = 0.96,
+		pitch = 1.08,
+	},
+	[Enum.Material.Neon]          = {
+		ids = {
+			"rbxassetid://944075408",
+		},
+		vol = 0.92,
+		pitch = 1.05,
+	},
+	[Enum.Material.Ice]           = {
+		ids = {
+			"rbxassetid://138214900",
+		},
+		vol = 0.95,
+		pitch = 1.05,
+	},
+	[Enum.Material.Glacier]       = {
+		ids = {
+			"rbxassetid://138214900",
+			"rbxassetid://9126732128",
+		},
+		vol = 0.98,
+		pitch = 0.97,
+	},
+	[Enum.Material.Mud]           = {
+		ids = {
+			"rbxassetid://6361856730",
+		},
+		vol = 1.05,
+		pitch = 0.94,
+	},
+	[Enum.Material.Snow]          = {
+		ids = {
+			"rbxassetid://9126732128",
+			"rbxassetid://10787645847",
+		},
+		vol = 0.95,
+		pitch = 1.00,
+	},
+	[Enum.Material.Water]         = {
+		ids = {
+			"rbxassetid://9126195782",
+		},
+		vol = 1.05,
+		pitch = 1.00,
+	},
+	[Enum.Material.Cardboard]     = {
+		ids = {
+			"rbxassetid://4981969796",
+			"rbxassetid://9064822808",
+		},
+		vol = 0.85,
+		pitch = 1.08,
+	},
+	[Enum.Material.Carpet]        = {
+		ids = {
+			"rbxassetid://4981969796",
+		},
+		vol = 0.72,
+		pitch = 0.92,
+	},
+	[Enum.Material.CeramicTiles]  = {
+		ids = {
+			"rbxassetid://833564121",
+			"rbxassetid://944075408",
+		},
+		vol = 1.00,
+		pitch = 1.10,
+	},
+	[Enum.Material.ClayRoofTiles] = {
+		ids = {
+			"rbxassetid://9048713108",
+			"rbxassetid://3190903775",
+		},
+		vol = 1.02,
+		pitch = 1.06,
+	},
+	[Enum.Material.Leather]       = {
+		ids = {
+			"rbxassetid://4981969796",
+		},
+		vol = 0.80,
+		pitch = 0.90,
+	},
+	[Enum.Material.Plaster]       = {
+		ids = {
+			"rbxassetid://9065069004",
+			"rbxassetid://9048713108",
+		},
+		vol = 0.92,
+		pitch = 1.03,
+	},
+	[Enum.Material.RoofShingles]  = {
+		ids = {
+			"rbxassetid://9065052688",
+			"rbxassetid://9048713108",
+		},
+		vol = 0.98,
+		pitch = 0.98,
+	},
+	[Enum.Material.Rubber]        = {
+		ids = {
+			"rbxassetid://9065069004",
+		},
+		vol = 0.86,
+		pitch = 0.88,
+	},
+}
+
+
+local MAT_PHYSICS = {
+	[Enum.Material.Grass]         = {
+		grip = 0.95,
+		slideMult = 0.92,
+		loud = 0.85,
+	},
+	[Enum.Material.LeafyGrass]    = {
+		grip = 0.92,
+		slideMult = 0.96,
+		loud = 0.82,
+	},
+	[Enum.Material.Metal]         = {
+		grip = 1.00,
+		slideMult = 1.18,
+		loud = 1.15,
+	},
+	[Enum.Material.DiamondPlate]  = {
+		grip = 1.05,
+		slideMult = 1.12,
+		loud = 1.18,
+	},
+	[Enum.Material.CorrodedMetal] = {
+		grip = 0.98,
+		slideMult = 1.08,
+		loud = 1.12,
+	},
+	[Enum.Material.Pebble]        = {
+		grip = 0.90,
+		slideMult = 0.95,
+		loud = 1.02,
+	},
+	[Enum.Material.Ground]        = {
+		grip = 0.92,
+		slideMult = 0.90,
+		loud = 0.90,
+	},
+	[Enum.Material.Wood]          = {
+		grip = 1.00,
+		slideMult = 1.10,
+		loud = 1.02,
+	},
+	[Enum.Material.WoodPlanks]    = {
+		grip = 1.00,
+		slideMult = 1.12,
+		loud = 1.06,
+	},
+	[Enum.Material.Plastic]       = {
+		grip = 1.00,
+		slideMult = 1.15,
+		loud = 0.92,
+	},
+	[Enum.Material.SmoothPlastic] = {
+		grip = 0.96,
+		slideMult = 1.24,
+		loud = 0.88,
+	},
+	[Enum.Material.Granite]       = {
+		grip = 1.00,
+		slideMult = 1.10,
+		loud = 1.04,
+	},
+	[Enum.Material.Marble]        = {
+		grip = 0.94,
+		slideMult = 1.26,
+		loud = 1.05,
+	},
+	[Enum.Material.Sand]          = {
+		grip = 0.82,
+		slideMult = 0.78,
+		loud = 0.85,
+	},
+	[Enum.Material.Sandstone]     = {
+		grip = 0.96,
+		slideMult = 0.96,
+		loud = 1.00,
+	},
+	[Enum.Material.Salt]          = {
+		grip = 0.86,
+		slideMult = 0.88,
+		loud = 0.90,
+	},
+	[Enum.Material.Concrete]      = {
+		grip = 1.02,
+		slideMult = 1.04,
+		loud = 1.05,
+	},
+	[Enum.Material.Brick]         = {
+		grip = 1.02,
+		slideMult = 0.98,
+		loud = 1.06,
+	},
+	[Enum.Material.Cobblestone]   = {
+		grip = 0.98,
+		slideMult = 0.94,
+		loud = 1.08,
+	},
+	[Enum.Material.Asphalt]       = {
+		grip = 1.04,
+		slideMult = 0.96,
+		loud = 1.05,
+	},
+	[Enum.Material.Pavement]      = {
+		grip = 1.02,
+		slideMult = 1.00,
+		loud = 1.02,
+	},
+	[Enum.Material.Basalt]        = {
+		grip = 1.00,
+		slideMult = 1.02,
+		loud = 1.08,
+	},
+	[Enum.Material.Rock]          = {
+		grip = 1.00,
+		slideMult = 0.98,
+		loud = 1.08,
+	},
+	[Enum.Material.Limestone]     = {
+		grip = 0.98,
+		slideMult = 1.02,
+		loud = 1.02,
+	},
+	[Enum.Material.CrackedLava]   = {
+		grip = 0.95,
+		slideMult = 0.90,
+		loud = 1.12,
+	},
+	[Enum.Material.Slate]         = {
+		grip = 1.00,
+		slideMult = 1.08,
+		loud = 1.04,
+	},
+	[Enum.Material.Fabric]        = {
+		grip = 1.00,
+		slideMult = 0.84,
+		loud = 0.72,
+	},
+	[Enum.Material.Foil]          = {
+		grip = 0.96,
+		slideMult = 1.14,
+		loud = 0.95,
+	},
+	[Enum.Material.ForceField]    = {
+		grip = 1.00,
+		slideMult = 1.20,
+		loud = 0.80,
+	},
+	[Enum.Material.Glass]         = {
+		grip = 0.94,
+		slideMult = 1.28,
+		loud = 1.06,
+	},
+	[Enum.Material.Neon]          = {
+		grip = 0.98,
+		slideMult = 1.15,
+		loud = 0.92,
+	},
+	[Enum.Material.Ice]           = {
+		grip = 0.65,
+		slideMult = 1.48,
+		loud = 0.96,
+	},
+	[Enum.Material.Glacier]       = {
+		grip = 0.72,
+		slideMult = 1.38,
+		loud = 0.98,
+	},
+	[Enum.Material.Mud]           = {
+		grip = 0.76,
+		slideMult = 0.72,
+		loud = 0.94,
+	},
+	[Enum.Material.Snow]          = {
+		grip = 0.84,
+		slideMult = 0.86,
+		loud = 0.82,
+	},
+	[Enum.Material.Water]         = {
+		grip = 0.80,
+		slideMult = 0.80,
+		loud = 1.10,
+	},
+	[Enum.Material.Cardboard]     = {
+		grip = 0.96,
+		slideMult = 1.04,
+		loud = 0.88,
+	},
+	[Enum.Material.Carpet]        = {
+		grip = 1.02,
+		slideMult = 0.80,
+		loud = 0.65,
+	},
+	[Enum.Material.CeramicTiles]  = {
+		grip = 0.96,
+		slideMult = 1.22,
+		loud = 1.08,
+	},
+	[Enum.Material.ClayRoofTiles] = {
+		grip = 0.98,
+		slideMult = 1.04,
+		loud = 1.06,
+	},
+	[Enum.Material.Leather]       = {
+		grip = 1.00,
+		slideMult = 0.92,
+		loud = 0.76,
+	},
+	[Enum.Material.Plaster]       = {
+		grip = 1.00,
+		slideMult = 1.02,
+		loud = 0.94,
+	},
+	[Enum.Material.RoofShingles]  = {
+		grip = 1.00,
+		slideMult = 0.96,
+		loud = 1.00,
+	},
+	[Enum.Material.Rubber]        = {
+		grip = 1.12,
+		slideMult = 0.70,
+		loud = 0.82,
+	},
+}
+local DEFAULT_MAT_PHYS = { grip = 1.00, slideMult = 1.00, loud = 1.00 }
+
+local DEFAULT_STEP = { ids = { "rbxassetid://9048713108", "rbxassetid://3190903775" }, vol = 0.95, pitch = 1.00 }
+
+local SFX_BANK = {
+	Jump         = {
+		id = "rbxassetid://157626116",
+		vol = 0.36,
+		pitch = 1.00,
+	},
+	ClothLight   = {
+		id = "rbxassetid://4458759938",
+		vol = 0.32,
+		pitch = 1.08,
+	},
+	ClothHeavy   = {
+		id = "rbxassetid://4458759938",
+		vol = 0.56,
+		pitch = 0.92,
+	},
+	WhooshSoft   = {
+		id = "rbxassetid://624706518",
+		vol = 0.35,
+		pitch = 1.08,
+	},
+	WhooshHard   = {
+		id = "rbxassetid://624706518",
+		vol = 0.55,
+		pitch = 0.88,
+	},
+	Dash         = {
+		id = "rbxassetid://15183262517",
+		vol = 0.55,
+		pitch = 1.00,
+	},
+	Slide        = {
+		id = "rbxassetid://74289218076842",
+		vol = 0.50,
+		pitch = 1.00,
+	},
+	FlashlightOn = {
+		id = "rbxassetid://9114480705",
+		vol = 0.50,
+		pitch = 1.08,
+	},
+	FlashlightOff= { id = "rbxassetid://9114480705", vol = 0.45, pitch = 0.90 },
+	BreathLoop   = {
+		id = "rbxassetid://5522914629",
+		vol = 0.00,
+		pitch = 1.00,
+	},
+	HeartLoop    = {
+		id = "rbxassetid://9043365993",
+		vol = 0.00,
+		pitch = 1.00,
+	},
+	WindLoop     = {
+		id = "rbxassetid://624706518",
+		vol = 0.00,
+		pitch = 0.65,
+	},
+	WaterSplash  = {
+		id = "rbxassetid://9126195782",
+		vol = 0.52,
+		pitch = 0.95,
+	},
+	ClimbRung    = {
+		id = "rbxassetid://9064974448",
+		vol = 0.28,
+		pitch = 1.15,
+	},
+	SeatCreak    = {
+		id = "rbxassetid://4458759938",
+		vol = 0.30,
+		pitch = 0.80,
+	},
+	ToolEquip    = {
+		id = "rbxassetid://4458759938",
+		vol = 0.36,
+		pitch = 1.18,
+	},
+	ToolUse      = {
+		id = "rbxassetid://624706518",
+		vol = 0.34,
+		pitch = 1.25,
+	},
+	ZoomIn       = {
+		id = "rbxassetid://14265187523",
+		vol = 0.22,
+		pitch = 1.30,
+	},
+	ZoomOut      = {
+		id = "rbxassetid://14265187523",
+		vol = 0.18,
+		pitch = 0.95,
+	},
+	FreeLookIn   = {
+		id = "rbxassetid://4458759938",
+		vol = 0.16,
+		pitch = 1.24,
+	},
+	FreeLookOut  = {
+		id = "rbxassetid://4458759938",
+		vol = 0.14,
+		pitch = 1.10,
+	},
+	HurtImpact   = {
+		id = "rbxassetid://13913286407",
+		vol = 0.55,
+		pitch = 0.92,
+	},
+	LedgeGrab    = {
+		id = "rbxassetid://8920516655",
+		vol = 0.52,
+		pitch = 0.95,
+	},
+	LedgeShimmy  = {
+		id = "rbxassetid://4458759938",
+		vol = 0.28,
+		pitch = 1.04,
+	},
+	LedgeSuccess = {
+		id = "rbxassetid://14265187523",
+		vol = 0.45,
+		pitch = 1.35,
+	},
+	LedgeFail    = {
+		id = "rbxassetid://14265128692",
+		vol = 0.50,
+		pitch = 0.82,
+	},
+	UIOpen       = {
+		id = "rbxassetid://14265187523",
+		vol = 0.38,
+		pitch = 1.15,
+	},
+	UIClose      = {
+		id = "rbxassetid://14265187523",
+		vol = 0.34,
+		pitch = 0.88,
+	},
+	UIClick      = {
+		id = "rbxassetid://14265187523",
+		vol = 0.30,
+		pitch = 1.08,
+	},
+	UIToggle     = {
+		id = "rbxassetid://14265186690",
+		vol = 0.32,
+		pitch = 1.12,
+	},
+	UISliderTick = {
+		id = "rbxassetid://14265185800",
+		vol = 0.16,
+		pitch = 1.25,
+	},
+	BtnPress     = {
+		id = "rbxassetid://14265185800",
+		vol = 0.14,
+		pitch = 1.10,
+	},
+}
+
+local MathUtil = {}
+
+function MathUtil.clamp(x, a, b)
+	if x < a then
+		return a
+	elseif x > b then
+		return b
+	end
+	return x
+end
+
+function MathUtil.lerp(a, b, t)
+	return a + (b - a) * t
+end
+
+function MathUtil.invLerp(a, b, v)
+	if abs(b - a) < 1e-6 then
+		return 0
+	end
+	return MathUtil.clamp((v - a) / (b - a), 0, 1)
+end
+
+function MathUtil.remap(inA, inB, outA, outB, v)
+	return MathUtil.lerp(outA, outB, MathUtil.invLerp(inA, inB, v))
+end
+
+function MathUtil.damp(rate, dt)
+	return 1 - exp(-rate * dt)
+end
+
+function MathUtil.smoothstep(x)
+	local t = MathUtil.clamp(x, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+function MathUtil.smootherstep(x)
+	local t = MathUtil.clamp(x, 0, 1)
+	return t * t * t * (t * (t * 6 - 15) + 10)
+end
+
+function MathUtil.approach(cur, targetBool, rate, dt)
+	local goal = targetBool and 1 or 0
+	return MathUtil.lerp(cur, goal, MathUtil.damp(rate, dt))
+end
+
+function MathUtil.wrapAngle(a)
+	return (a + PI) % TAU - PI
+end
+
+function MathUtil.angleDiff(target, current)
+	return MathUtil.wrapAngle(target - current)
+end
+
+function MathUtil.randRange(a, b)
+	return a + (b - a) * rand()
+end
+
+local clamp = MathUtil.clamp
+local lerp = MathUtil.lerp
+local damp = MathUtil.damp
+local sstep = MathUtil.smoothstep
+local approach = MathUtil.approach
+
+local function mk(className, props, parent)
+	local inst = Instance.new(className)
+	for k, v in pairs(props) do
+		inst[k] = v
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+local Spring = {}
+Spring.__index = Spring
+
+function Spring.new(k, d)
+	local zero = V3(0, 0, 0)
+	return setmetatable({
+		k = k,
+		d = d,
+		x = zero,
+		v = zero,
+		target = zero,
+	}, Spring)
+end
+
+function Spring:push(impulse)
+	self.v = self.v + impulse
+end
+
+function Spring:setTarget(t)
+	self.target = t
+end
+
+function Spring:reset()
+	local zero = V3(0, 0, 0)
+	self.x = zero
+	self.v = zero
+	self.target = zero
+end
+
+function Spring:step(dt)
+	local h = dt / 3
+	for _ = 1, 3 do
+		local a = (self.target - self.x) * self.k - self.v * self.d
+		self.v = self.v + a * h
+		self.x = self.x + self.v * h
+	end
+	return self.x
+end
+
+local Spring1D = {}
+Spring1D.__index = Spring1D
+
+function Spring1D.new(k, d, initVal)
+	local v = initVal or 0
+	return setmetatable({
+		k = k,
+		d = d,
+		x = v,
+		v = 0,
+		target = v,
+	}, Spring1D)
+end
+
+function Spring1D:push(impulse)
+	self.v = self.v + impulse
+end
+
+function Spring1D:step(dt)
+	local h = dt / 3
+	for _ = 1, 3 do
+		local a = (self.target - self.x) * self.k - self.v * self.d
+		self.v = self.v + a * h
+		self.x = self.x + self.v * h
+	end
+	return self.x
+end
+
+local Janitor = {}
+Janitor.__index = Janitor
+
+function Janitor.new()
+	return setmetatable({
+		conns = {},
+		objs = {},
+	}, Janitor)
+end
+
+function Janitor:addConn(sig, fn)
+	local c = sig:Connect(fn)
+	self.conns[#self.conns + 1] = c
+	return c
+end
+
+function Janitor:addObj(obj)
+	self.objs[#self.objs + 1] = obj
+	return obj
+end
+
+function Janitor:clean()
+	for i = 1, #self.conns do
+		local c = self.conns[i]
+		if c.Connected then
+			c:Disconnect()
+		end
+	end
+	for i = 1, #self.objs do
+		local o = self.objs[i]
+		if o and o.Parent then
+			o:Destroy()
+		end
+	end
+	self.conns = {}
+	self.objs = {}
+end
+
+local AudioEngine = {}
+AudioEngine.Group = mk("SoundGroup", {
+	Name = "EpicFP_SoundGroup",
+	Volume = CFG.Audio.MasterVolume,
+}, SoundService)
+
+AudioEngine.Folder = mk("Folder", {
+	Name = "EpicFP_Audio",
+}, SoundService)
+
+AudioEngine.Equalizer = mk("EqualizerSoundEffect", {
+	Name = "EpicFP_EQ",
+	HighGain = 0,
+	MidGain = 0,
+	LowGain = 0,
+	Enabled = true,
+}, AudioEngine.Group)
+
+AudioEngine.Reverb = mk("ReverbSoundEffect", {
+	Name = "EpicFP_Reverb",
+	DecayTime = 0.85,
+	Density = 0.65,
+	Diffusion = 0.70,
+	DryLevel = 0,
+	WetLevel = -80,
+	Enabled = true,
+}, AudioEngine.Group)
+
+AudioEngine.RoomFactor = 0
+
+AudioEngine.BreathLoop = mk("Sound", {
+	Name = "BreathLoop",
+	SoundId = SFX_BANK.BreathLoop.id,
+	SoundGroup = AudioEngine.Group,
+	Looped = true,
+	Volume = 0,
+	PlaybackSpeed = 1,
+}, AudioEngine.Folder)
+
+AudioEngine.HeartLoop = mk("Sound", {
+	Name = "HeartLoop",
+	SoundId = SFX_BANK.HeartLoop.id,
+	SoundGroup = AudioEngine.Group,
+	Looped = true,
+	Volume = 0,
+	PlaybackSpeed = 1,
+}, AudioEngine.Folder)
+
+AudioEngine.WindLoop = mk("Sound", {
+	Name = "WindLoop",
+	SoundId = SFX_BANK.WindLoop.id,
+	SoundGroup = AudioEngine.Group,
+	Looped = true,
+	Volume = 0,
+	PlaybackSpeed = 0.65,
+}, AudioEngine.Folder)
+
+AudioEngine.BreathLoop:Play()
+AudioEngine.HeartLoop:Play()
+AudioEngine.WindLoop:Play()
+
+function AudioEngine.setMasterVolume(vol)
+	CFG.Audio.MasterVolume = clamp(vol, 0, 1.5)
+	AudioEngine.Group.Volume = CFG.Audio.MasterVolume
+end
+
+function AudioEngine.playRaw(id, volume, pitch, parent)
+	if not id or id == "" then
+		return
+	end
+	local s = mk("Sound", {
+		SoundId = id,
+		SoundGroup = AudioEngine.Group,
+		Volume = volume or 0.4,
+		PlaybackSpeed = pitch or 1.0,
+		RollOffMinDistance = 8,
+		RollOffMaxDistance = 48,
+	}, parent or AudioEngine.Folder)
+	s:Play()
+	s.Ended:Once(function()
+		if s and s.Parent then
+			s:Destroy()
+		end
+	end)
+	task.delay(4.5, function()
+		if s and s.Parent then
+			s:Destroy()
+		end
+	end)
+end
+
+function AudioEngine.playAction(key, volMult, pitchJitter, parent)
+	local info = SFX_BANK[key]
+	if not info then
+		return
+	end
+	local jit = pitchJitter or 0.06
+	local p = info.pitch * (1 + (rand() * 2 - 1) * jit)
+	local v = info.vol * (volMult or 1)
+	AudioEngine.playRaw(info.id, v, p, parent)
+end
+
+function AudioEngine.playMaterialStep(material, volMult, pitchMult, parent)
+	local data = MAT_SOUNDS[material] or DEFAULT_STEP
+	local pool = data.ids
+	local id = pool[rand(1, #pool)]
+	local v = data.vol * (volMult or 1) * CFG.Audio.FootstepVolume
+	local p = data.pitch * (pitchMult or 1) * MathUtil.randRange(0.92, 1.08)
+	AudioEngine.playRaw(id, v, p, parent)
+end
+
+function AudioEngine.playCloth(intensity, parent)
+	if intensity > 0.55 then
+		AudioEngine.playAction("ClothHeavy", clamp(intensity, 0.5, 1.3), 0.08, parent)
+	else
+		AudioEngine.playAction("ClothLight", clamp(intensity * 1.4, 0.25, 1.0), 0.10, parent)
+	end
+end
+
+function AudioEngine.updateAtmosphere(dt, stamina, hp, airSpeed, swimW, hurtMuffleT, exhausted)
+	local f1 = clamp((CFG.Stamina.Stage1Threshold - stamina) / 25, 0, 1)
+	local f2 = clamp((CFG.Stamina.Stage2Threshold - stamina) / 25, 0, 1)
+
+	local targetBreathVol = (f1 * 0.26 + f2 * 0.34 + (exhausted and 0.24 or 0)) * CFG.Audio.BreathVolume
+	local targetBreathSpd = 0.96 + f2 * 0.24 + (exhausted and 0.12 or 0)
+	AudioEngine.BreathLoop.Volume = lerp(AudioEngine.BreathLoop.Volume, targetBreathVol, damp(6, dt))
+	AudioEngine.BreathLoop.PlaybackSpeed = lerp(AudioEngine.BreathLoop.PlaybackSpeed, targetBreathSpd, damp(6, dt))
+
+	local lowHp = clamp((0.35 - hp) / 0.35, 0, 1)
+	local targetHeartVol = (exhausted or lowHp > 0) and clamp(0.28 + 0.30 * f2 + 0.35 * lowHp, 0, 0.85) or 0
+	local targetHeartSpd = 1.0 + f2 * 0.20 + lowHp * 0.25
+	AudioEngine.HeartLoop.Volume = lerp(AudioEngine.HeartLoop.Volume, targetHeartVol, damp(6, dt))
+	AudioEngine.HeartLoop.PlaybackSpeed = lerp(AudioEngine.HeartLoop.PlaybackSpeed, targetHeartSpd, damp(6, dt))
+
+	local windK = MathUtil.invLerp(CFG.Audio.WindSpeedThreshold, CFG.Audio.WindMaxSpeed, airSpeed)
+	local targetWindVol = (windK ^ 1.4) * 0.42
+	local targetWindSpd = 0.62 + windK * 0.55
+	AudioEngine.WindLoop.Volume = lerp(AudioEngine.WindLoop.Volume, targetWindVol, damp(8, dt))
+	AudioEngine.WindLoop.PlaybackSpeed = lerp(AudioEngine.WindLoop.PlaybackSpeed, targetWindSpd, damp(8, dt))
+
+	local muffle = max(swimW * 0.85, clamp(hurtMuffleT / CFG.Audio.HurtMuffleDuration, 0, 1) * 0.75, f2 * 0.28)
+	AudioEngine.Equalizer.HighGain = lerp(AudioEngine.Equalizer.HighGain, -22 * muffle, damp(10, dt))
+	AudioEngine.Equalizer.MidGain = lerp(AudioEngine.Equalizer.MidGain, -8 * muffle, damp(10, dt))
+	AudioEngine.Equalizer.LowGain = lerp(AudioEngine.Equalizer.LowGain, 4 * muffle, damp(10, dt))
+end
+
+function AudioEngine.updateAcoustics(dt, origin, rayParams)
+	if not origin or CFG.Audio.ReverbStrength <= 0.01 then
+		AudioEngine.RoomFactor = lerp(AudioEngine.RoomFactor, 0, damp(6, dt))
+		AudioEngine.Reverb.WetLevel = -80
+		return
+	end
+	local reach = CFG.Audio.ReverbRayReach
+	local dirs = {
+		V3(0, 1, 0),
+		V3(1, 0.2, 0),
+		V3(-1, 0.2, 0),
+		V3(0, 0.2, 1),
+		V3(0, 0.2, -1),
+	}
+	local hits = 0
+	local avgDist = 0
+	for i = 1, #dirs do
+		local res = Workspace:Raycast(origin, dirs[i] * reach, rayParams)
+		if res then
+			hits = hits + 1
+			avgDist = avgDist + res.Distance
+		end
+	end
+	local enclosure = hits / #dirs
+	local roomScale = hits > 0 and clamp(1 - (avgDist / hits) / reach, 0.1, 1.0) or 0
+	local target = enclosure * roomScale * CFG.Audio.ReverbStrength
+	AudioEngine.RoomFactor = lerp(AudioEngine.RoomFactor, target, damp(4.5, dt))
+	AudioEngine.Reverb.WetLevel = lerp(-80, -11, clamp(AudioEngine.RoomFactor, 0, 1))
+	AudioEngine.Reverb.DecayTime = lerp(0.35, 1.85, clamp(AudioEngine.RoomFactor, 0, 1))
+end
+
+AudioEngine.LastStaminaStage = 0
+AudioEngine.LastClimbing = false
+AudioEngine.LastInAir = false
+
+function AudioEngine.playParkourBurst(kind, rootPart)
+	if kind == "dash" then
+		AudioEngine.playAction("Dash", 1.0, 0.06, rootPart)
+		AudioEngine.playCloth(0.72, rootPart)
+	elseif kind == "vault" then
+		AudioEngine.playCloth(0.75, rootPart)
+		AudioEngine.playAction("WhooshSoft", 0.65, 0.06, rootPart)
+	elseif kind == "walljump" then
+		AudioEngine.playAction("Jump", 1.15, 0.06, rootPart)
+		AudioEngine.playAction("WhooshSoft", 0.90, 0.08, rootPart)
+		AudioEngine.playCloth(0.65, rootPart)
+	elseif kind == "slide" then
+		AudioEngine.playAction("Slide", 1.0, 0.06, rootPart)
+		AudioEngine.playCloth(0.85, rootPart)
+	end
+end
+
+function AudioEngine.playLandingSequence(material, impact, rootPart)
+	local i = clamp((impact - 18) / 70, 0.12, 1.35)
+	AudioEngine.playMaterialStep(material, 0.85 + 0.95 * i, 0.82, rootPart)
+	if i > 0.35 then
+		AudioEngine.playCloth(0.45 + 0.55 * i, rootPart)
+	end
+	if i > 0.75 then
+		task.delay(0.06, function()
+			if rootPart and rootPart.Parent then
+				AudioEngine.playMaterialStep(material, 0.40 * i, 1.18, rootPart)
+			end
+		end)
+	end
+end
+
+function AudioEngine.updateStateTransitions(stamina, exhausted, climbing, inAir, rootPart)
+	local stage = 0
+	if exhausted then
+		stage = 3
+	elseif stamina <= CFG.Stamina.Stage2Threshold then
+		stage = 2
+	elseif stamina <= CFG.Stamina.Stage1Threshold then
+		stage = 1
+	end
+	if stage > AudioEngine.LastStaminaStage then
+		if stage == 1 then
+			AudioEngine.playCloth(0.25, rootPart)
+		elseif stage == 2 then
+			AudioEngine.playAction("WhooshSoft", 0.35 * CFG.Audio.BreathVolume, 0.08, rootPart)
+		elseif stage == 3 then
+			AudioEngine.playAction("ClothHeavy", 0.55 * CFG.Audio.BreathVolume, 0.06, rootPart)
+		end
+	elseif stage == 0 and AudioEngine.LastStaminaStage >= 2 then
+		AudioEngine.playAction("WhooshSoft", 0.25 * CFG.Audio.BreathVolume, 0.05, rootPart)
+	end
+	AudioEngine.LastStaminaStage = stage
+	if climbing ~= AudioEngine.LastClimbing then
+		AudioEngine.LastClimbing = climbing
+		AudioEngine.playAction("ClimbRung", 0.70, 0.06, rootPart)
+		AudioEngine.playCloth(0.30, rootPart)
+	end
+	if inAir and not AudioEngine.LastInAir then
+		AudioEngine.playCloth(0.24, rootPart)
+	end
+	AudioEngine.LastInAir = inAir
+end
+
+function AudioEngine.muteDefaultCharacterSounds(rootPart)
+	local names = { "Running", "Jumping", "Landing", "Climbing", "Swimming", "GettingUp", "FreeFalling", "Died" }
+	for i = 1, #names do
+		local s = rootPart:FindFirstChild(names[i])
+		if s and s:IsA("Sound") then
+			s.Volume = 0
+		end
+	end
+end
+
+local VisualFX = {}
+VisualFX.Blur = nil
+VisualFX.ColorCorr = nil
+VisualFX.LightPart = nil
+VisualFX.SpotLight = nil
+VisualFX.FillLight = nil
+
+function VisualFX.ensurePostFX()
+	if not VisualFX.Blur or not VisualFX.Blur.Parent then
+		VisualFX.Blur = mk("BlurEffect", {
+			Name = "EpicFP_Blur",
+			Size = 0,
+			Enabled = true,
+		}, Lighting)
+	end
+	if not VisualFX.ColorCorr or not VisualFX.ColorCorr.Parent then
+		VisualFX.ColorCorr = mk("ColorCorrectionEffect", {
+			Name = "EpicFP_Color",
+			Saturation = 0,
+			Contrast = 0,
+			Brightness = 0,
+			Enabled = true,
+		}, Lighting)
+	end
+end
+
+function VisualFX.ensureFlashlight(cam)
+	if VisualFX.LightPart and VisualFX.LightPart.Parent == cam then
+		return
+	end
+	if VisualFX.LightPart then
+		VisualFX.LightPart:Destroy()
+	end
+	VisualFX.LightPart = mk("Part", {
+		Name = "EpicFP_Flashlight",
+		Size = V3(0.1, 0.1, 0.1),
+		Transparency = 1,
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	}, cam)
+	VisualFX.SpotLight = mk("SpotLight", {
+		Face = Enum.NormalId.Front,
+		Color = CFG.Visuals.FlashlightColor,
+		Brightness = CFG.Visuals.FlashlightBrightness,
+		Range = CFG.Visuals.FlashlightRange,
+		Angle = CFG.Visuals.FlashlightAngle,
+		Shadows = true,
+		Enabled = false,
+	}, VisualFX.LightPart)
+	VisualFX.FillLight = mk("PointLight", {
+		Color = CFG.Visuals.FlashlightColor,
+		Brightness = 0.45,
+		Range = 14,
+		Shadows = false,
+		Enabled = false,
+	}, VisualFX.LightPart)
+end
+
+function VisualFX.setFlashlight(enabled, cam)
+	VisualFX.ensureFlashlight(cam)
+	if VisualFX.SpotLight then
+		VisualFX.SpotLight.Enabled = enabled
+	end
+	if VisualFX.FillLight then
+		VisualFX.FillLight.Enabled = enabled
+	end
+end
+
+function VisualFX.updatePostFX(dt, hurtFlash, stamina, exhausted, hp)
+	VisualFX.ensurePostFX()
+	local f2 = clamp((CFG.Stamina.Stage2Threshold - stamina) / 25, 0, 1)
+	local lowHp = clamp((0.35 - hp) / 0.35, 0, 1)
+	local targetBlur = hurtFlash * 10 + (exhausted and 2.8 or 0) + lowHp * 3.5
+	VisualFX.Blur.Size = lerp(VisualFX.Blur.Size, targetBlur, damp(10, dt))
+	VisualFX.ColorCorr.Saturation = lerp(VisualFX.ColorCorr.Saturation, -0.35 * lowHp - 0.18 * f2, damp(6, dt))
+	VisualFX.ColorCorr.Contrast = lerp(VisualFX.ColorCorr.Contrast, 0.08 * hurtFlash + 0.05 * f2, damp(8, dt))
+end
+
+local function freshState()
+	return {
+		yaw = 0,
+		pitch = 0,
+		camYaw = 0,
+		camPitch = 0,
+		bodyYaw = 0,
+		headYaw = 0,
+		yawRate = 0,
+		pitchRate = 0,
+		lookDX = 0,
+		lookDY = 0,
+		stickX = 0,
+		stickY = 0,
+		jumpHeld = false,
+		crouch = false,
+		sprint = false,
+		sprintIdle = 0,
+		zoom = false,
+		zoomW = 0,
+		flashlight = false,
+		freeLook = false,
+		settingsOpen = false,
+		mouseUnlocked = false,
+		spd = 0,
+		vf = 0,
+		vs = 0,
+		vy = 0,
+		dirF = 0,
+		dirS = 0,
+		fa = 1,
+		af = 0,
+		as = 0,
+		lastVf = 0,
+		lastVs = 0,
+		moveW = 0,
+		runK = 0,
+		sprintK = 0,
+		crouchW = 0,
+		airW = 0,
+		riseK = 0,
+		airT = 0,
+		peakFall = 0,
+		phase = 0,
+		stepIdx = 0,
+		jumpLeg = 1,
+		lastLand = -10,
+		seatW = 0,
+		climbW = 0,
+		swimW = 0,
+		toolW = 0,
+		deadW = 0,
+		dead = false,
+		locked = false,
+		wasSeated = false,
+		wasClimbing = false,
+		wasSwimming = false,
+		cph = 0,
+		sph = 0,
+		climbStepIdx = 0,
+		swimStepIdx = 0,
+		rumble = 0,
+		fovKick = 0,
+		hurtFlash = 0,
+		hurtMuffleT = 0,
+		hp = 1,
+		t = 0,
+		stamina = CFG.Stamina.Max,
+		staminaRegenCD = 0,
+		exhausted = false,
+		slopeUp = 0,
+		slopeDown = 0,
+		wallBraceW = 0,
+		turnShuffleT = 0,
+		turnDir = 1,
+		leanDir = 0,
+		leanSpring = Spring1D.new(130, 14, 0),
+		idleStillT = 0,
+		weightShift = 0,
+		inspectT = 0,
+		lastToast = "",
+		toastT = 0,
+		wallSlideW = 0,
+		wallSliding = false,
+		wallSlideSoundT = 0,
+		stepUpCD = -10,
+		slideT = 0,
+		slideCD = -10,
+		slideDir = V3(0, 0, -1),
+		slideW = 0,
+		dashT = 0,
+		dashCD = -10,
+		dashDir = V3(0, 0, -1),
+		airDashUsed = false,
+		dashW = 0,
+		vaultT = 0,
+		vaultDur = 0.30,
+		vaultStart = V3(),
+		vaultEnd = V3(),
+		vaultW = 0,
+		vaultKind = "vault",
+		wallSide = 0,
+		wallT = 0,
+		wallCD = -10,
+		wallNormal = V3(),
+		lastWallInst = nil,
+		wallW = 0,
+		wallStepT = 0,
+		rollT = 0,
+		rollDur = CFG.Parkour.RollDuration,
+		rollW = 0,
+		airMomentum = V3(0, 0, 0),
+		ledgeHang = false,
+		ledgeCD = -10,
+		ledgePos = V3(),
+		ledgeNormal = V3(),
+		ledgeW = 0,
+		shimmyPh = 0,
+		shimmyStepIdx = 0,
+		mgActive = false,
+		mgCursor = 0,
+		mgDir = 1,
+		mgSpeed = 1.65,
+		mgZoneStart = 0.36,
+		mgZoneWidth = 0.28,
+		landS = Spring.new(120, 11),
+		jumpS = Spring.new(90, 9),
+		sway = Spring.new(70, 10),
+		recoil = Spring.new(180, 13),
+		sh = {
+			step    = {
+				pos = Spring.new(240, 17),
+				rot = Spring.new(200, 16),
+			},
+			jump    = {
+				pos = Spring.new(70, 9),
+				rot = Spring.new(60, 8),
+			},
+			land    = {
+				pos = Spring.new(110, 10),
+				rot = Spring.new(95, 9),
+			},
+			crouch  = {
+				pos = Spring.new(55, 9),
+				rot = Spring.new(50, 8),
+			},
+			hit     = {
+				pos = Spring.new(320, 16),
+				rot = Spring.new(280, 14),
+			},
+			motion  = {
+				pos = Spring.new(40, 8),
+				rot = Spring.new(38, 7),
+			},
+			tool    = {
+				pos = Spring.new(260, 18),
+				rot = Spring.new(220, 15),
+			},
+			parkour = {
+				pos = Spring.new(140, 12),
+				rot = Spring.new(120, 11),
+			},
+		},
+	}
+end
+
+local S = freshState()
+local C = {}
+local setCrouch, setSprint, doJump, doDash, setZoom, setFlashlight, toggleSettings, triggerInteract
+
+local ACC = CFG.Visuals.AccentColor
+local WHITE = CFG.Visuals.WhiteColor
+local DARK = CFG.Visuals.DarkColor
+local PANEL = CFG.Visuals.PanelColor
+local ACC_D = CFG.Visuals.AccentDarkColor
+local TI = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local gui = mk("ScreenGui", {
+	Name = "EpicFP_Controls",
+	ResetOnSpawn = false,
+	DisplayOrder = 50,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	IgnoreGuiInset = true,
+})
+local root = mk("Frame", {
+	Name = "Root",
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Size = UDim2.fromScale(1, 1),
+}, gui)
+local touchLayer = mk("Frame", {
+	Name = "TouchLayer",
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Size = UDim2.fromScale(1, 1),
+}, root)
+touchLayer.Visible = UserInputService.TouchEnabled
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local vignette = mk("Frame", {
+	Name = "FatigueVignette",
+	BackgroundColor3 = Color3.fromRGB(145, 18, 28),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Size = UDim2.fromScale(1, 1),
+	ZIndex = 1,
+}, root)
+mk("UIGradient", {
+	Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.55, 0.85),
+		NumberSequenceKeypoint.new(1, 0),
+	}),
+	Rotation = 90,
+}, vignette)
+
+local function circle(parent, props)
+	props.BorderSizePixel = 0
+	local f = mk("Frame", props, parent)
+	mk("UICorner", {
+		CornerRadius = UDim.new(0.5,
+		0),
+	}, f)
+	return f
+end
+
+local stickBase = circle(touchLayer, {
+	Name = "Stick",
+	AnchorPoint = V2(0.5, 0.5),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.55,
+	Size = UDim2.fromOffset(120, 120),
+})
+local stickStroke = mk("UIStroke", {
+	Color = WHITE,
+	Transparency = 0.72,
+	Thickness = 2,
+}, stickBase)
+local stickRing = circle(stickBase, {
+	AnchorPoint = V2(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromScale(0.64, 0.64),
+	BackgroundTransparency = 1,
+})
+mk("UIStroke", {
+	Color = WHITE,
+	Transparency = 0.88,
+	Thickness = 1.5,
+}, stickRing)
+for _, p in ipairs({ { 0.5, 0.1 }, { 0.5, 0.9 }, { 0.1, 0.5 }, { 0.9, 0.5 } }) do
+	circle(stickBase, {
+		AnchorPoint = V2(0.5, 0.5),
+		Position = UDim2.fromScale(p[1], p[2]),
+		Size = UDim2.fromScale(0.06, 0.06),
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.55,
+	})
+end
+local thumb = circle(stickBase, {
+	AnchorPoint = V2(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromScale(0.44, 0.44),
+	BackgroundColor3 = WHITE,
+	BackgroundTransparency = 0.12,
+})
+mk("UIGradient", {
+	Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(176, 190, 204)),
+	Rotation = 90,
+}, thumb)
+local thumbStroke = mk("UIStroke", {
+	Color = WHITE,
+	Transparency = 0.5,
+	Thickness = 2,
+}, thumb)
+
+local function iconBar(parent, cx, cy, w, h, rot)
+	local f = mk("Frame", {
+		AnchorPoint = V2(0.5, 0.5),
+		Position = UDim2.fromScale(cx, cy),
+		Size = UDim2.fromScale(w, h),
+		Rotation = rot,
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
+	}, parent)
+	mk("UICorner", {
+		CornerRadius = UDim.new(0.5,
+		0),
+	}, f)
+	return f
+end
+
+local function iconChevron(parent, bars, cx, apexY, up, len, th)
+	local d = len * 0.3536
+	local dy = up and d or -d
+	bars[#bars + 1] = iconBar(parent, cx - d, apexY + dy, len, th, up and -45 or 45)
+	bars[#bars + 1] = iconBar(parent, cx + d, apexY + dy, len, th, up and 45 or -45)
+end
+
+local function jumpIcon(f)
+	local b = {}
+	iconChevron(f, b, 0.5, 0.30, true, 0.34, 0.085)
+	b[#b + 1] = iconBar(f, 0.5, 0.56, 0.085, 0.36, 0)
+	return b
+end
+
+local function crouchIcon(f)
+	local b = {}
+	iconChevron(f, b, 0.5, 0.62, false, 0.36, 0.085)
+	b[#b + 1] = iconBar(f, 0.5, 0.76, 0.40, 0.075, 0)
+	return b
+end
+
+local function sprintIcon(f)
+	local b = {}
+	iconChevron(f, b, 0.5, 0.28, true, 0.32, 0.08)
+	iconChevron(f, b, 0.5, 0.50, true, 0.32, 0.08)
+	return b
+end
+
+local function dashIcon(f)
+	local b = {}
+	b[#b + 1] = iconBar(f, 0.40, 0.40, 0.28, 0.085, 45)
+	b[#b + 1] = iconBar(f, 0.40, 0.60, 0.28, 0.085, -45)
+	b[#b + 1] = iconBar(f, 0.62, 0.40, 0.28, 0.085, 45)
+	b[#b + 1] = iconBar(f, 0.62, 0.60, 0.28, 0.085, -45)
+	return b
+end
+
+local function zoomIcon(f)
+	local b = {}
+	local c = circle(f, {
+		AnchorPoint = V2(0.5, 0.5),
+		Position = UDim2.fromScale(0.45, 0.45),
+		Size = UDim2.fromScale(0.38, 0.38),
+		BackgroundTransparency = 1,
+	})
+	b.ringStroke = mk("UIStroke", { Color = WHITE, Thickness = 2 }, c)
+	b[#b + 1] = iconBar(f, 0.67, 0.67, 0.24, 0.085, 45)
+	return b
+end
+
+local function lightIcon(f)
+	local b = {}
+	b[#b + 1] = iconBar(f, 0.5, 0.60, 0.14, 0.30, 0)
+	b[#b + 1] = iconBar(f, 0.5, 0.39, 0.32, 0.12, 0)
+	b[#b + 1] = iconBar(f, 0.34, 0.24, 0.16, 0.06, 55)
+	b[#b + 1] = iconBar(f, 0.50, 0.21, 0.16, 0.06, 90)
+	b[#b + 1] = iconBar(f, 0.66, 0.24, 0.16, 0.06, 125)
+	return b
+end
+
+local function eyeIcon(f)
+	local b = {}
+	b[#b + 1] = iconBar(f, 0.5, 0.38, 0.48, 0.075, 16)
+	b[#b + 1] = iconBar(f, 0.5, 0.62, 0.48, 0.075, -16)
+	b[#b + 1] = circle(f, {
+		AnchorPoint = V2(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.22, 0.22),
+		BackgroundColor3 = WHITE,
+	})
+	return b
+end
+
+local function interactIcon(f)
+	local b = {}
+	b[#b + 1] = iconBar(f, 0.36, 0.50, 0.09, 0.42, 0)
+	b[#b + 1] = iconBar(f, 0.52, 0.33, 0.28, 0.08, 0)
+	b[#b + 1] = iconBar(f, 0.50, 0.50, 0.24, 0.08, 0)
+	b[#b + 1] = iconBar(f, 0.52, 0.67, 0.28, 0.08, 0)
+	return b
+end
+
+local function leanLeftIcon(f)
+	local b = {}
+	iconChevron(f, b, 0.36, 0.50, false, 0.30, 0.085)
+	b[#b + 1] = iconBar(f, 0.60, 0.50, 0.24, 0.08, 0)
+	return b
+end
+
+local function leanRightIcon(f)
+	local b = {}
+	iconChevron(f, b, 0.64, 0.50, true, 0.30, 0.085)
+	b[#b + 1] = iconBar(f, 0.40, 0.50, 0.24, 0.08, 0)
+	return b
+end
+
+local btn = {}
+local function paintButton(b)
+	local on = b.active or b.pressed
+	local col = on and ACC or WHITE
+	if b.cooldown then
+		col = Color3.fromRGB(130, 138, 150)
+	end
+	for k, br in pairs(b.bars) do
+		if k == "ringStroke" then
+			TweenService:Create(br, TI, { Color = col }):Play()
+		elseif typeof(br) == "Instance" then
+			TweenService:Create(br, TI, { BackgroundColor3 = col }):Play()
+		end
+	end
+	local baseAlpha = b.cooldown and 0.68 or (on and 0.28 or 0.50)
+	local finalAlpha = lerp(0.92, baseAlpha, CFG.Visuals.ButtonOpacity)
+	TweenService:Create(b.frame, TI, {
+		BackgroundTransparency = finalAlpha,
+		BackgroundColor3 = on and ACC_D or DARK,
+	}):Play()
+	TweenService:Create(b.stroke, TI, {
+		Color = col,
+		Transparency = lerp(0.95, on and 0.15 or 0.68, CFG.Visuals.ButtonOpacity),
+	}):Play()
+	TweenService:Create(b.scale, TI, { Scale = b.pressed and 0.90 or 1.0 }):Play()
+end
+
+local function makeButton(name, iconFn)
+	local f = circle(touchLayer, {
+		Name = name,
+		AnchorPoint = V2(0.5, 0.5),
+		BackgroundColor3 = DARK,
+		BackgroundTransparency = 0.5,
+		Size = UDim2.fromOffset(80, 80),
+	})
+	local b = {
+		frame = f,
+		active = false,
+		pressed = false,
+		cooldown = false,
+		stroke = mk("UIStroke", { Color = WHITE, Transparency = 0.68, Thickness = 2 }, f),
+		scale = mk("UIScale", { Scale = 1 }, f),
+	}
+	b.bars = iconFn(f)
+	btn[name] = b
+	return b
+end
+
+makeButton("jump", jumpIcon)
+makeButton("crouch", crouchIcon)
+makeButton("sprint", sprintIcon)
+makeButton("dash", dashIcon)
+makeButton("zoom", zoomIcon)
+makeButton("light", lightIcon)
+makeButton("freelook", eyeIcon)
+makeButton("interact", interactIcon)
+makeButton("leanL", leanLeftIcon)
+makeButton("leanR", leanRightIcon)
+
+local crossDot = circle(root, {
+	AnchorPoint = V2(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(4, 4),
+	BackgroundColor3 = WHITE,
+	BackgroundTransparency = 0.25,
+	Visible = CFG.Visuals.Crosshair,
+	ZIndex = 4,
+})
+mk("UIStroke", {
+	Color = DARK,
+	Transparency = 0.45,
+	Thickness = 1,
+}, crossDot)
+
+local crossRing = circle(root, {
+	AnchorPoint = V2(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(18, 18),
+	BackgroundTransparency = 1,
+	Visible = CFG.Visuals.Crosshair,
+	ZIndex = 4,
+})
+local crossRingStroke = mk("UIStroke", {
+	Color = WHITE,
+	Transparency = 0.72,
+	Thickness = 1.2,
+}, crossRing)
+
+local stamBg = mk("Frame", {
+	Name = "StaminaBar",
+	AnchorPoint = V2(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, 32),
+	Size = UDim2.fromOffset(88, 4),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ZIndex = 4,
+}, root)
+mk("UICorner", {
+	CornerRadius = UDim.new(0.5,
+	0),
+}, stamBg)
+local stamFill = mk("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = ACC,
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ZIndex = 5,
+}, stamBg)
+mk("UICorner", {
+	CornerRadius = UDim.new(0.5,
+	0),
+}, stamFill)
+
+local statusPill = mk("Frame", {
+	Name = "StatusPill",
+	AnchorPoint = V2(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 14),
+	Size = UDim2.fromOffset(180, 26),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.45,
+	BorderSizePixel = 0,
+	Visible = CFG.Visuals.ShowStatusHUD,
+	ZIndex = 10,
+}, root)
+mk("UICorner", {
+	CornerRadius = UDim.new(0.5,
+	0),
+}, statusPill)
+mk("UIStroke", {
+	Color = WHITE,
+	Transparency = 0.78,
+	Thickness = 1.2,
+}, statusPill)
+local statusLabel = mk("TextLabel", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold,
+	TextSize = 11,
+	TextColor3 = Color3.fromRGB(224, 232, 240),
+	Text = "ГОТОВ",
+	ZIndex = 11,
+}, statusPill)
+
+local toastLabel = mk("TextLabel", {
+	Name = "ActionToast",
+	AnchorPoint = V2(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.76, 0),
+	Size = UDim2.fromOffset(220, 24),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+	TextColor3 = ACC,
+	TextTransparency = 1,
+	Text = "",
+	ZIndex = 12,
+}, root)
+
+local function showToast(msg, col)
+	if not CFG.Visuals.ShowStatusHUD then
+		return
+	end
+	S.lastToast = msg
+	S.toastT = 1.15
+	toastLabel.Text = msg
+	toastLabel.TextColor3 = col or ACC
+	toastLabel.TextTransparency = 0
+	TweenService:Create(toastLabel, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
+end
+
+local mgFrame = mk("Frame", {
+	Name = "LedgeMiniGame",
+	AnchorPoint = V2(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.62, 0),
+	Size = UDim2.fromOffset(230, 26),
+	BackgroundColor3 = PANEL,
+	BackgroundTransparency = 0.14,
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 20,
+}, root)
+mk("UICorner", {
+	CornerRadius = UDim.new(0.5,
+	0),
+}, mgFrame)
+mk("UIStroke", {
+	Color = WHITE,
+	Transparency = 0.6,
+	Thickness = 1.5,
+}, mgFrame)
+local mgZone = mk("Frame", {
+	AnchorPoint = V2(0, 0.5),
+	Position = UDim2.fromScale(0.36, 0.5),
+	Size = UDim2.fromScale(0.28, 0.68),
+	BackgroundColor3 = Color3.fromRGB(72, 232, 160),
+	BackgroundTransparency = 0.25,
+	BorderSizePixel = 0,
+	ZIndex = 21,
+}, mgFrame)
+mk("UICorner", {
+	CornerRadius = UDim.new(0.4,
+	0),
+}, mgZone)
+local mgCursor = mk("Frame", {
+	AnchorPoint = V2(0.5, 0.5),
+	Position = UDim2.fromScale(0.1, 0.5),
+	Size = UDim2.fromOffset(6, 22),
+	BackgroundColor3 = WHITE,
+	BorderSizePixel = 0,
+	ZIndex = 22,
+}, mgFrame)
+mk("UICorner", {
+	CornerRadius = UDim.new(0.5,
+	0),
+}, mgCursor)
+mk("TextLabel", {
+	AnchorPoint = V2(0.5, 1),
+	Position = UDim2.new(0.5, 0, 0, -6),
+	Size = UDim2.fromOffset(250, 20),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+	TextColor3 = WHITE,
+	Text = "ПОЙМАЙ БАЛАНС (ПРОБЕЛ / ТАП)",
+	ZIndex = 22,
+}, mgFrame)
+
+local gearBtn = mk("TextButton", {
+	Name = "SettingsBtn",
+	AnchorPoint = V2(1, 0),
+	Position = UDim2.new(1, -18, 0, 18),
+	Size = UDim2.fromOffset(42, 42),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.42,
+	Text = "⚙",
+	Font = Enum.Font.GothamBold,
+	TextSize = 20,
+	TextColor3 = WHITE,
+	AutoButtonColor = false,
+	ZIndex = 30,
+}, root)
+mk("UICorner", {
+	CornerRadius = UDim.new(0.5,
+	0),
+}, gearBtn)
+local gearStroke = mk("UIStroke", {
+	Color = WHITE,
+	Transparency = 0.65,
+	Thickness = 1.8,
+}, gearBtn)
+
+local backdrop = mk("TextButton", {
+	Name = "SettingsBackdrop",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.new(0, 0, 0),
+	BackgroundTransparency = 1,
+	Text = "",
+	AutoButtonColor = false,
+	Visible = false,
+	ZIndex = 35,
+}, root)
+
+local menuCard = mk("Frame", {
+	Name = "SettingsMenu",
+	AnchorPoint = V2(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(360, 470),
+	BackgroundColor3 = PANEL,
+	BackgroundTransparency = 0.06,
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 40,
+}, root)
+mk("UICorner", {
+	CornerRadius = UDim.new(0,
+	18),
+}, menuCard)
+mk("UIStroke", {
+	Color = WHITE,
+	Transparency = 0.78,
+	Thickness = 1.5,
+}, menuCard)
+local menuScale = mk("UIScale", { Scale = 0.86 }, menuCard)
+mk("UIPadding", {
+	PaddingTop = UDim.new(0, 16),
+	PaddingBottom = UDim.new(0, 16),
+	PaddingLeft = UDim.new(0, 18),
+	PaddingRight = UDim.new(0, 18),
+}, menuCard)
+
+local menuHeader = mk("Frame", {
+	Size = UDim2.new(1, 0, 0, 32),
+	BackgroundTransparency = 1,
+	ZIndex = 41,
+}, menuCard)
+mk("TextLabel", {
+	Size = UDim2.new(1, -36, 1, 0),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold,
+	TextSize = 17,
+	TextColor3 = WHITE,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "НАСТРОЙКИ СИСТЕМЫ",
+	ZIndex = 42,
+}, menuHeader)
+local closeBtn = mk("TextButton", {
+	AnchorPoint = V2(1, 0.5),
+	Position = UDim2.fromScale(1, 0.5),
+	Size = UDim2.fromOffset(28, 28),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.4,
+	Text = "✕",
+	Font = Enum.Font.GothamBold,
+	TextSize = 14,
+	TextColor3 = WHITE,
+	AutoButtonColor = false,
+	ZIndex = 42,
+}, menuHeader)
+mk("UICorner", {
+	CornerRadius = UDim.new(0.5,
+	0),
+}, closeBtn)
+
+
+local KEYBIND_LIST = {
+	{
+		key = "W A S D",
+		desc = "Движение персонажа",
+	},
+	{
+		key = "SPACE",
+		desc = "Прыжок / Паркур / Отскок от стены",
+	},
+	{
+		key = "C / CTRL",
+		desc = "Присед / Подкат (на бегу)",
+	},
+	{
+		key = "SHIFT",
+		desc = "Спринт",
+	},
+	{
+		key = "Q",
+		desc = "Рывок (на земле и в воздухе)",
+	},
+	{
+		key = "Z / ПКМ",
+		desc = "Приближение камеры (Зум)",
+	},
+	{
+		key = "ALT",
+		desc = "Осмотр головой (FreeLook)",
+	},
+	{
+		key = "G / H",
+		desc = "Наклон влево / вправо",
+	},
+	{
+		key = "F",
+		desc = "Фонарик",
+	},
+	{
+		key = "E",
+		desc = "Взаимодействие (ProximityPrompt)",
+	},
+	{
+		key = "T",
+		desc = "Осмотр предмета в руке",
+	},
+	{
+		key = "M / TAB",
+		desc = "Открыть / закрыть настройки",
+	},
+	{
+		key = "V",
+		desc = "Освободить / захватить курсор",
+	},
+	{
+		key = "BACKSPACE",
+		desc = "Быстрый респавн персонажа",
+	},
+}
+
+local presetRow = mk("Frame", {
+	Position = UDim2.fromOffset(0, 40),
+	Size = UDim2.new(1, 0, 0, 28),
+	BackgroundTransparency = 1,
+	ZIndex = 41,
+}, menuCard)
+mk("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 6),
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+}, presetRow)
+
+local tabBar = mk("Frame", {
+	Position = UDim2.fromOffset(0, 72),
+	Size = UDim2.new(1, 0, 0, 28),
+	BackgroundTransparency = 1,
+	ZIndex = 41,
+}, menuCard)
+
+local tabIndicator = mk("Frame", {
+	AnchorPoint = V2(0, 1),
+	Position = UDim2.fromScale(0, 1),
+	Size = UDim2.new(0.333, -4, 0, 2),
+	BackgroundColor3 = ACC,
+	BorderSizePixel = 0,
+	ZIndex = 43,
+}, tabBar)
+mk("UICorner", {
+	CornerRadius = UDim.new(0.5, 0),
+}, tabIndicator)
+
+local tabPages = {
+	camera = {},
+	parkour = {},
+	audio = {},
+}
+local currentTab = "camera"
+local tabButtons = {}
+
+local function setSettingsTab(tabKey)
+	currentTab = tabKey
+	local idxMap = { camera = 0, parkour = 1, audio = 2 }
+	local idx = idxMap[tabKey] or 0
+	TweenService:Create(tabIndicator, TI, {
+		Position = UDim2.new(idx * 0.333, 2, 1, 0),
+	}):Play()
+	for k, list in pairs(tabPages) do
+		local vis = (k == tabKey)
+		for i = 1, #list do
+			list[i].Visible = vis
+		end
+	end
+	for k, tb in pairs(tabButtons) do
+		local act = (k == tabKey)
+		TweenService:Create(tb, TI, {
+			TextColor3 = act and ACC or Color3.fromRGB(168, 178, 190),
+		}):Play()
+	end
+end
+
+local TAB_DEFS = {
+	{ key = "camera",  label = "Камера",   idx = 0 },
+	{ key = "parkour", label = "Паркур",   idx = 1 },
+	{ key = "audio",   label = "Звук/UI",  idx = 2 },
+}
+
+for _, td in ipairs(TAB_DEFS) do
+	local tb = mk("TextButton", {
+		Position = UDim2.fromScale(td.idx * 0.333, 0),
+		Size = UDim2.new(0.333, 0, 1, -3),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = td.key == "camera" and ACC or Color3.fromRGB(168, 178, 190),
+		Text = td.label,
+		AutoButtonColor = false,
+		ZIndex = 42,
+	}, tabBar)
+	tabButtons[td.key] = tb
+	tb.Activated:Connect(function()
+		AudioEngine.playAction("UIClick", 0.75, 0.05)
+		setSettingsTab(td.key)
+	end)
+end
+
+local menuScroll = mk("ScrollingFrame", {
+	Position = UDim2.fromOffset(0, 106),
+	Size = UDim2.new(1, 0, 1, -148),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 3,
+	ScrollBarImageColor3 = ACC,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.fromOffset(0, 0),
+	ZIndex = 41,
+}, menuCard)
+mk("UIListLayout", {
+	Padding = UDim.new(0, 10),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, menuScroll)
+
+local resetBtn = mk("TextButton", {
+	AnchorPoint = V2(0.5, 1),
+	Position = UDim2.fromScale(0.5, 1),
+	Size = UDim2.new(1, 0, 0, 34),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.35,
+	Text = "СБРОСИТЬ ПО УМОЛЧАНИЮ",
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+	TextColor3 = Color3.fromRGB(210, 220, 232),
+	AutoButtonColor = false,
+	ZIndex = 42,
+}, menuCard)
+mk("UICorner", {
+	CornerRadius = UDim.new(0,
+	10),
+}, resetBtn)
+mk("UIStroke", {
+	Color = WHITE,
+	Transparency = 0.80,
+	Thickness = 1,
+}, resetBtn)
+
+local activeSlider = nil
+local sliderSetters = {}
+local toggleSetters = {}
+local lastSliderTickPct = -1
+
+local function addSlider(key, title, initPct, onChange, order, tabKey)
+	local row = mk("Frame", {
+		Size = UDim2.new(1, -6, 0, 46),
+		BackgroundTransparency = 1,
+		LayoutOrder = order,
+		ZIndex = 42,
+	}, menuScroll)
+	mk("TextLabel", {
+		Size = UDim2.new(0.72, 0, 0, 18),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 13,
+		TextColor3 = Color3.fromRGB(220, 228, 236),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = title,
+		ZIndex = 43,
+	}, row)
+	local valLbl = mk("TextLabel", {
+		AnchorPoint = V2(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.new(0.28, 0, 0, 18),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 13,
+		TextColor3 = ACC,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = string.format("%d%%", floor(initPct * 100 + 0.5)),
+		ZIndex = 43,
+	}, row)
+	local track = mk("Frame", {
+		Position = UDim2.fromOffset(0, 24),
+		Size = UDim2.new(1, 0, 0, 18),
+		BackgroundTransparency = 1,
+		ZIndex = 43,
+	}, row)
+	local rail = mk("Frame", {
+		AnchorPoint = V2(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.new(1, 0, 0, 6),
+		BackgroundColor3 = Color3.fromRGB(36, 42, 56),
+		BorderSizePixel = 0,
+		ZIndex = 43,
+	}, track)
+	mk("UICorner", {
+		CornerRadius = UDim.new(0.5,
+		0),
+	}, rail)
+	local fill = mk("Frame", {
+		Size = UDim2.fromScale(initPct, 1),
+		BackgroundColor3 = ACC,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, rail)
+	mk("UICorner", {
+		CornerRadius = UDim.new(0.5,
+		0),
+	}, fill)
+	local knob = circle(rail, {
+		AnchorPoint = V2(0.5, 0.5),
+		Position = UDim2.fromScale(initPct, 0.5),
+		Size = UDim2.fromOffset(16, 16),
+		BackgroundColor3 = WHITE,
+		ZIndex = 45,
+	})
+	local kScale = mk("UIScale", { Scale = 1 }, knob)
+
+	local function setVal(pct, silent)
+		pct = clamp(pct, 0, 1)
+		local pInt = floor(pct * 100 + 0.5)
+		TweenService:Create(fill, TweenInfo.new(0.06), {
+			Size = UDim2.fromScale(pct,
+			1),
+		}):Play()
+		TweenService:Create(knob, TweenInfo.new(0.06), {
+			Position = UDim2.fromScale(pct,
+			0.5),
+		}):Play()
+		valLbl.Text = string.format("%d%%", pInt)
+		if not silent and floor(pInt / 5) ~= lastSliderTickPct then
+			lastSliderTickPct = floor(pInt / 5)
+			AudioEngine.playAction("UISliderTick", 0.7, 0.03)
+		end
+		onChange(pct)
+	end
+
+	sliderSetters[key] = setVal
+	local tk = tabKey or "camera"
+	row.Visible = (tk == currentTab)
+	tabPages[tk][#tabPages[tk] + 1] = row
+
+	local hit = mk("TextButton", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 46,
+	}, track)
+	hit.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			activeSlider = { rail = rail, set = setVal, kScale = kScale }
+			TweenService:Create(kScale, TI, { Scale = 1.25 }):Play()
+			local rel = (inp.Position.X - rail.AbsolutePosition.X) / max(rail.AbsoluteSize.X, 1)
+			setVal(rel, false)
+		end
+	end)
+end
+
+local function addToggle(key, title, initOn, onChange, order, tabKey)
+	local row = mk("Frame", {
+		Size = UDim2.new(1, -6, 0, 32),
+		BackgroundTransparency = 1,
+		LayoutOrder = order,
+		ZIndex = 42,
+	}, menuScroll)
+	mk("TextLabel", {
+		Size = UDim2.new(0.75, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 13,
+		TextColor3 = Color3.fromRGB(220, 228, 236),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = title,
+		ZIndex = 43,
+	}, row)
+	local state = initOn
+	local sw = mk("TextButton", {
+		AnchorPoint = V2(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromOffset(46, 24),
+		BackgroundColor3 = state and ACC_D or Color3.fromRGB(36, 42, 56),
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 43,
+	}, row)
+	mk("UICorner", {
+		CornerRadius = UDim.new(0.5,
+		0),
+	}, sw)
+	local swStroke = mk("UIStroke", {
+		Color = state and ACC or WHITE,
+		Transparency = state and 0.2 or 0.75,
+		Thickness = 1.5,
+	}, sw)
+	local dot = circle(sw, {
+		AnchorPoint = V2(0.5, 0.5),
+		Position = UDim2.fromScale(state and 0.74 or 0.26, 0.5),
+		Size = UDim2.fromOffset(16, 16),
+		BackgroundColor3 = state and ACC or WHITE,
+		ZIndex = 44,
+	})
+
+	local function setToggle(val, silent)
+		state = val
+		if not silent then
+			AudioEngine.playAction("UIToggle", 0.85, 0.05)
+		end
+		TweenService:Create(dot, TI, {
+			Position = UDim2.fromScale(state and 0.74 or 0.26, 0.5),
+			BackgroundColor3 = state and ACC or WHITE,
+		}):Play()
+		TweenService:Create(sw, TI, {
+			BackgroundColor3 = state and ACC_D or Color3.fromRGB(36,
+			42,
+			56),
+		}):Play()
+		TweenService:Create(swStroke, TI, {
+			Color = state and ACC or WHITE,
+			Transparency = state and 0.2 or 0.75,
+		}):Play()
+		onChange(state)
+	end
+
+	toggleSetters[key] = setToggle
+	local tk = tabKey or "camera"
+	row.Visible = (tk == currentTab)
+	tabPages[tk][#tabPages[tk] + 1] = row
+	sw.Activated:Connect(function()
+		setToggle(not state, false)
+	end)
+end
+
+addSlider("fov", "FOV (Угол обзора)", (CFG.Camera.BaseFOV - CFG.Camera.MinFOV) / (CFG.Camera.MaxFOV - CFG.Camera.MinFOV), function(p)
+	CFG.Camera.BaseFOV = lerp(CFG.Camera.MinFOV, CFG.Camera.MaxFOV, p)
+end, 1)
+
+addSlider("sens", "Чувствительность", (CFG.Camera.Sensitivity - CFG.Camera.MinSensitivity) / (CFG.Camera.MaxSensitivity - CFG.Camera.MinSensitivity), function(p)
+	CFG.Camera.Sensitivity = lerp(CFG.Camera.MinSensitivity, CFG.Camera.MaxSensitivity, p)
+end, 2)
+
+addSlider("smooth", "Плавность обзора", CFG.Camera.Smoothness, function(p)
+	CFG.Camera.Smoothness = p
+end, 3)
+
+addSlider("shake", "Тряска камеры", CFG.Camera.ShakeScale / CFG.Camera.MaxShakeScale, function(p)
+	CFG.Camera.ShakeScale = lerp(0, CFG.Camera.MaxShakeScale, p)
+end, 4)
+
+addSlider("vol", "Громкость звуков", CFG.Audio.MasterVolume / 1.5, function(p)
+	AudioEngine.setMasterVolume(lerp(0, 1.5, p))
+end, 5, "audio")
+
+addSlider("opacity", "Яркость кнопок", CFG.Visuals.ButtonOpacity, function(p)
+	CFG.Visuals.ButtonOpacity = p
+	for _, b in pairs(btn) do
+		paintButton(b)
+	end
+end, 6, "audio")
+
+addToggle("invertY", "Инверсия оси Y", CFG.Camera.InvertY, function(on)
+	CFG.Camera.InvertY = on
+end, 7)
+
+addToggle("crosshair", "Прицел по центру", CFG.Visuals.Crosshair, function(on)
+	CFG.Visuals.Crosshair = on
+	crossDot.Visible = on
+	crossRing.Visible = on
+end, 8)
+
+addToggle("dynFov", "Динамический FOV", CFG.Camera.DynamicFOV, function(on)
+	CFG.Camera.DynamicFOV = on
+end, 9)
+
+addSlider("footVol", "Громкость шагов", CFG.Audio.FootstepVolume / 1.5, function(p)
+	CFG.Audio.FootstepVolume = lerp(0, 1.5, p)
+end, 10, "audio")
+
+addSlider("breathVol", "Громкость дыхания", CFG.Audio.BreathVolume / 1.5, function(p)
+	CFG.Audio.BreathVolume = lerp(0, 1.5, p)
+end, 11, "audio")
+
+addSlider("reverb", "Эхо помещений", CFG.Audio.ReverbStrength, function(p)
+	CFG.Audio.ReverbStrength = p
+end, 12, "audio")
+
+addSlider("btnSize", "Размер кнопок", (CFG.Visuals.ButtonScale - 0.75) / 0.5, function(p)
+	CFG.Visuals.ButtonScale = lerp(0.75, 1.25, p)
+	layout()
+end, 13, "audio")
+
+addSlider("sprintSpd", "Скорость спринта", (CFG.Movement.SprintMultiplier - 1.15) / 0.55, function(p)
+	CFG.Movement.SprintMultiplier = lerp(1.15, 1.70, p)
+end, 14, "parkour")
+
+addSlider("bobbing", "Покачивание при ходьбе", CFG.Camera.BobbingScale / 1.5, function(p)
+	CFG.Camera.BobbingScale = lerp(0, 1.5, p)
+end, 4, "camera")
+
+addSlider("slideSpd", "Скорость подката", (CFG.Parkour.SlideSpeed - 28) / 28, function(p)
+	CFG.Parkour.SlideSpeed = lerp(28, 56, p)
+end, 15, "parkour")
+
+addSlider("dashCd", "Перезарядка рывка", (CFG.Parkour.DashCooldown - 0.5) / 2.0, function(p)
+	CFG.Parkour.DashCooldown = lerp(0.5, 2.5, p)
+end, 16, "parkour")
+
+addSlider("stamRegen", "Восстановление сил", (CFG.Stamina.RegenRate - 10) / 22, function(p)
+	CFG.Stamina.RegenRate = lerp(10, 32, p)
+	CFG.Stamina.CrouchRegenRate = CFG.Stamina.RegenRate * 1.45
+end, 17, "parkour")
+
+addToggle("autoRoll", "Авто-кувырок при падении", CFG.Parkour.AutoRoll, function(on)
+	CFG.Parkour.AutoRoll = on
+end, 15, "parkour")
+
+addToggle("enSlide", "Подкат на бегу", CFG.Parkour.EnableSlide, function(on)
+	CFG.Parkour.EnableSlide = on
+end, 16, "parkour")
+
+addToggle("enWallRun", "Бег по стенам", CFG.Parkour.EnableWallRun, function(on)
+	CFG.Parkour.EnableWallRun = on
+end, 17, "parkour")
+
+addToggle("enLedge", "Зацеп за уступы", CFG.Parkour.EnableLedgeGrab, function(on)
+	CFG.Parkour.EnableLedgeGrab = on
+end, 18, "parkour")
+
+addToggle("showHud", "Индикатор режима", CFG.Visuals.ShowStatusHUD, function(on)
+	CFG.Visuals.ShowStatusHUD = on
+	statusPill.Visible = on
+	if not on then
+		toastLabel.TextTransparency = 1
+	end
+end, 20, "audio")
+
+addToggle("enLean", "Наклон (G / H)", CFG.Lean.Enabled, function(on)
+	CFG.Lean.Enabled = on
+	if not on then
+		S.leanDir = 0
+		syncToggles()
+	end
+end, 19, "parkour")
+
+local PRESETS = {
+	{ name = "Реализм", fov = 0.38, sens = 0.33, smooth = 0.42, shake = 0.67 },
+	{ name = "Паркур",  fov = 0.65, sens = 0.48, smooth = 0.18, shake = 0.55 },
+	{ name = "Кино",    fov = 0.25, sens = 0.26, smooth = 0.78, shake = 0.85 },
+	{ name = "Спорт",   fov = 0.75, sens = 0.55, smooth = 0.05, shake = 0.20 },
+}
+
+for _, pr in ipairs(PRESETS) do
+	local pb = mk("TextButton", {
+		Size = UDim2.fromOffset(74, 26),
+		BackgroundColor3 = DARK,
+		BackgroundTransparency = 0.3,
+		Text = pr.name,
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextColor3 = WHITE,
+		AutoButtonColor = false,
+		ZIndex = 42,
+	}, presetRow)
+	mk("UICorner", {
+		CornerRadius = UDim.new(0,
+		8),
+	}, pb)
+	mk("UIStroke", {
+		Color = WHITE,
+		Transparency = 0.82,
+		Thickness = 1,
+	}, pb)
+	pb.Activated:Connect(function()
+		AudioEngine.playAction("UIClick", 0.9, 0.04)
+		sliderSetters.fov(pr.fov, true)
+		sliderSetters.sens(pr.sens, true)
+		sliderSetters.smooth(pr.smooth, true)
+		sliderSetters.shake(pr.shake, true)
+	end)
+end
+
+
+
+local ACCENT_THEMES = {
+	{
+		name = "Бирюза",
+		col = Color3.fromRGB(92, 236, 214),
+		dark = Color3.fromRGB(14, 56, 52),
+	},
+	{
+		name = "Янтарь",
+		col = Color3.fromRGB(255, 190, 78),
+		dark = Color3.fromRGB(62, 42, 14),
+	},
+	{
+		name = "Изумруд",
+		col = Color3.fromRGB(88, 232, 136),
+		dark = Color3.fromRGB(16, 56, 30),
+	},
+	{
+		name = "Лазурь",
+		col = Color3.fromRGB(94, 168, 255),
+		dark = Color3.fromRGB(16, 36, 66),
+	},
+	{
+		name = "Коралл",
+		col = Color3.fromRGB(255, 102, 128),
+		dark = Color3.fromRGB(64, 18, 28),
+	},
+}
+
+local themeRow = mk("Frame", {
+	Size = UDim2.new(1, -6, 0, 52),
+	BackgroundTransparency = 1,
+	Visible = false,
+	LayoutOrder = 25,
+	ZIndex = 42,
+}, menuScroll)
+tabPages.audio[#tabPages.audio + 1] = themeRow
+
+mk("TextLabel", {
+	Size = UDim2.new(1, 0, 0, 18),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamMedium,
+	TextSize = 13,
+	TextColor3 = Color3.fromRGB(220, 228, 236),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "Цвет интерфейса",
+	ZIndex = 43,
+}, themeRow)
+
+local swatchHolder = mk("Frame", {
+	Position = UDim2.fromOffset(0, 22),
+	Size = UDim2.new(1, 0, 0, 26),
+	BackgroundTransparency = 1,
+	ZIndex = 43,
+}, themeRow)
+mk("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 8),
+}, swatchHolder)
+
+for _, th in ipairs(ACCENT_THEMES) do
+	local swBtn = mk("TextButton", {
+		Size = UDim2.fromOffset(52, 24),
+		BackgroundColor3 = th.col,
+		BackgroundTransparency = 0.15,
+		Text = th.name,
+		Font = Enum.Font.GothamBold,
+		TextSize = 10,
+		TextColor3 = DARK,
+		AutoButtonColor = false,
+		ZIndex = 44,
+	}, swatchHolder)
+	mk("UICorner", {
+		CornerRadius = UDim.new(0, 6),
+	}, swBtn)
+	swBtn.Activated:Connect(function()
+		AudioEngine.playAction("UIToggle", 0.9, 0.04)
+		ACC = th.col
+		ACC_D = th.dark
+		CFG.Visuals.AccentColor = th.col
+		CFG.Visuals.AccentDarkColor = th.dark
+		gearStroke.Color = ACC
+		gearBtn.BackgroundColor3 = ACC_D
+		tabIndicator.BackgroundColor3 = ACC
+		menuScroll.ScrollBarImageColor3 = ACC
+		syncToggles()
+	end)
+end
+
+local kbHeader = mk("TextLabel", {
+	Visible = false,
+	Size = UDim2.new(1, -6, 0, 24),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+	TextColor3 = ACC,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "УПРАВЛЕНИЕ НА ПК",
+	LayoutOrder = 30,
+	ZIndex = 42,
+}, menuScroll)
+tabPages.audio[#tabPages.audio + 1] = kbHeader
+
+for i, kb in ipairs(KEYBIND_LIST) do
+	local kRow = mk("Frame", {
+		Visible = false,
+		Size = UDim2.new(1, -6, 0, 26),
+		BackgroundColor3 = DARK,
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		LayoutOrder = 30 + i,
+		ZIndex = 42,
+	}, menuScroll)
+	mk("UICorner", {
+		CornerRadius = UDim.new(0, 6),
+	}, kRow)
+	mk("TextLabel", {
+		Position = UDim2.fromOffset(8, 0),
+		Size = UDim2.new(0.34, -8, 1, 0),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextColor3 = ACC,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = kb.key,
+		ZIndex = 43,
+	}, kRow)
+	mk("TextLabel", {
+		Position = UDim2.fromScale(0.35, 0),
+		Size = UDim2.new(0.65, -8, 1, 0),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 11,
+		TextColor3 = Color3.fromRGB(214, 222, 232),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = kb.desc,
+		ZIndex = 43,
+	}, kRow)
+	tabPages.audio[#tabPages.audio + 1] = kRow
+end
+
+resetBtn.Activated:Connect(function()
+	AudioEngine.playAction("UIClick", 1.0, 0.04)
+	sliderSetters.fov(0.375, true)
+	sliderSetters.sens(0.333, true)
+	sliderSetters.smooth(0.35, true)
+	sliderSetters.shake(0.667, true)
+	sliderSetters.vol(0.667, true)
+	sliderSetters.opacity(1.0, true)
+	sliderSetters.footVol(0.667, true)
+	sliderSetters.breathVol(0.667, true)
+	sliderSetters.reverb(0.75, true)
+	sliderSetters.btnSize(0.5, true)
+	sliderSetters.sprintSpd(0.49, true)
+	sliderSetters.bobbing(0.667, true)
+	sliderSetters.slideSpd(0.50, true)
+	sliderSetters.dashCd(0.325, true)
+	sliderSetters.stamRegen(0.318, true)
+	toggleSetters.invertY(false, true)
+	toggleSetters.crosshair(true, true)
+	toggleSetters.dynFov(true, true)
+	toggleSetters.autoRoll(true, true)
+end)
+
+toggleSettings = function(force)
+	local nxt = force ~= nil and force or not S.settingsOpen
+	if nxt == S.settingsOpen then
+		return
+	end
+	S.settingsOpen = nxt
+	AudioEngine.playAction(nxt and "UIOpen" or "UIClose", 1.0, 0.03)
+	if nxt then
+		backdrop.Visible = true
+		menuCard.Visible = true
+		menuScale.Scale = 0.86
+		TweenService:Create(backdrop, TweenInfo.new(0.22), { BackgroundTransparency = 0.45 }):Play()
+		TweenService:Create(menuScale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(gearBtn, TI, {
+			Rotation = 90,
+			BackgroundColor3 = ACC_D,
+		}):Play()
+		TweenService:Create(gearStroke, TI, {
+			Color = ACC,
+			Transparency = 0.2,
+		}):Play()
+	else
+		TweenService:Create(backdrop, TweenInfo.new(0.18), { BackgroundTransparency = 1 }):Play()
+		local tw = TweenService:Create(menuScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.86 })
+		tw:Play()
+		tw.Completed:Once(function()
+			if not S.settingsOpen then
+				menuCard.Visible = false
+				backdrop.Visible = false
+			end
+		end)
+		TweenService:Create(gearBtn, TI, {
+			Rotation = 0,
+			BackgroundColor3 = DARK,
+		}):Play()
+		TweenService:Create(gearStroke, TI, {
+			Color = WHITE,
+			Transparency = 0.65,
+		}):Play()
+	end
+end
+
+gearBtn.Activated:Connect(function()
+	toggleSettings()
+end)
+closeBtn.Activated:Connect(function()
+	toggleSettings(false)
+end)
+backdrop.Activated:Connect(function()
+	toggleSettings(false)
+end)
+
+local UI = { R = 62, home = V2(120, 300), origin = V2(0, 0), input = nil }
+
+local function setStickVisual(rel, nx, ny, active)
+	stickBase.Position = UDim2.fromOffset(rel.X, rel.Y)
+	thumb.Position = UDim2.fromScale(0.5 + 0.45 * nx, 0.5 + 0.45 * ny)
+	TweenService:Create(stickBase, TI, { BackgroundTransparency = active and 0.38 or 0.55 }):Play()
+	stickStroke.Transparency = active and 0.45 or 0.72
+	thumbStroke.Transparency = active and 0.20 or 0.50
+end
+
+local function layout()
+	local vs = root.AbsoluteSize
+	local u = clamp(vs.Y / 390, 0.7, 1.5)
+	UI.R = 62 * u
+	UI.home = V2(34 * u + UI.R + 14 * u, vs.Y - 34 * u - UI.R)
+	stickBase.Size = UDim2.fromOffset(UI.R * 2, UI.R * 2)
+	if not UI.input then
+		setStickVisual(UI.home, 0, 0, false)
+	end
+	local function place(b, d, x, y)
+		b.frame.Size = UDim2.fromOffset(d * u, d * u)
+		b.frame.Position = UDim2.fromOffset(vs.X - x * u, vs.Y - y * u)
+	end
+	place(btn.jump,     88, 68,  80)
+	place(btn.crouch,   60, 164, 54)
+	place(btn.sprint,   60, 58,  184)
+	place(btn.dash,     54, 148, 142)
+	place(btn.zoom,     48, 138, 214)
+	place(btn.freelook, 48, 216, 120)
+	local su = u * CFG.Visuals.ButtonScale
+	local function placeScaled(b, d, x, y)
+		b.frame.Size = UDim2.fromOffset(d * su, d * su)
+		b.frame.Position = UDim2.fromOffset(vs.X - x * u, vs.Y - y * u)
+	end
+	placeScaled(btn.light,    44, 52,  256)
+	placeScaled(btn.interact, 52, 224, 200)
+	placeScaled(btn.leanL,    44, 232, 266)
+	placeScaled(btn.leanR,    44, 176, 282)
+end
+
+root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+layout()
+
+local function syncToggles()
+	btn.crouch.active = S.crouch or S.slideT > 0
+	btn.sprint.active = S.sprint
+	btn.zoom.active = S.zoom
+	btn.light.active = S.flashlight
+	btn.freelook.active = S.freeLook
+	btn.leanL.active = S.leanDir == -1
+	btn.leanR.active = S.leanDir == 1
+	btn.dash.cooldown = (S.t - S.dashCD) < CFG.Parkour.DashCooldown or S.exhausted
+	paintButton(btn.crouch)
+	paintButton(btn.sprint)
+	paintButton(btn.zoom)
+	paintButton(btn.light)
+	paintButton(btn.dash)
+	paintButton(btn.freelook)
+	paintButton(btn.leanL)
+	paintButton(btn.leanR)
+end
+
+local activePrompt = nil
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	activePrompt = prompt
+end)
+ProximityPromptService.PromptHidden:Connect(function(prompt)
+	if activePrompt == prompt then
+		activePrompt = nil
+	end
+end)
+
+local function findNearestPrompt()
+	if activePrompt and activePrompt.Parent and activePrompt.Enabled then
+		return activePrompt
+	end
+	if not C.root then
+		return nil
+	end
+	local best, bestD = nil, 14
+	for _, d in ipairs(Workspace:GetDescendants()) do
+		if d:IsA("ProximityPrompt") and d.Enabled and d.Parent and d.Parent:IsA("BasePart") then
+			local dist = (d.Parent.Position - C.root.Position).Magnitude
+			if dist <= d.MaxActivationDistance and dist < bestD then
+				best = d
+				bestD = dist
+			end
+		end
+	end
+	return best
+end
+
+triggerInteract = function(down)
+	local p = findNearestPrompt()
+	btn.interact.active = down and p ~= nil
+	paintButton(btn.interact)
+	if not p then
+		return
+	end
+	if down then
+		AudioEngine.playAction("UIClick", 0.7, 0.05)
+		p:InputHoldBegin()
+	else
+		p:InputHoldEnd()
+	end
+end
+
+local touches = {}
+local function p2(input)
+	return V2(input.Position.X, input.Position.Y)
+end
+
+local function stickUpdate(p)
+	local rel = p - root.AbsolutePosition
+	local v = rel - UI.origin
+	local m = v.Magnitude
+	if m > UI.R then
+		UI.origin = UI.origin + v.Unit * (m - UI.R) * 0.85
+		v = rel - UI.origin
+		m = v.Magnitude
+	end
+	local n = m > 0 and v / UI.R or V2(0, 0)
+	if n.Magnitude > 1 then
+		n = n.Unit
+	end
+	local mag = n.Magnitude
+	local dz = 0.12
+	local out = V2(0, 0)
+	if mag > dz then
+		out = n.Unit * (((mag - dz) / (1 - dz)) ^ 1.25)
+	end
+	S.stickX = out.X
+	S.stickY = -out.Y
+	setStickVisual(UI.origin, n.X, n.Y, true)
+end
+
+local function stickStart(input, p)
+	local vs = root.AbsoluteSize
+	local R = UI.R
+	local rel = p - root.AbsolutePosition
+	UI.origin = V2(clamp(rel.X, R + 12, max(R + 12, vs.X * 0.5 - R)), clamp(rel.Y, R + 12, vs.Y - R - 12))
+	UI.input = input
+	touches[input] = { kind = "stick" }
+	stickUpdate(p)
+end
+
+local function stickEnd()
+	UI.input = nil
+	S.stickX = 0
+	S.stickY = 0
+	setStickVisual(UI.home, 0, 0, false)
+end
+
+local function hitButton(p)
+	for _, b in pairs(btn) do
+		local c = b.frame.AbsolutePosition + b.frame.AbsoluteSize / 2
+		if (p - c).Magnitude <= b.frame.AbsoluteSize.X * 0.6 then
+			return b
+		end
+	end
+	return nil
+end
+
+local function checkMiniGameTap()
+	if not S.mgActive then
+		return false
+	end
+	local hit = S.mgCursor >= S.mgZoneStart and S.mgCursor <= (S.mgZoneStart + S.mgZoneWidth)
+	S.mgActive = false
+	mgFrame.Visible = false
+	if hit then
+		local fwd = -S.ledgeNormal
+		local landPos = S.ledgePos + fwd * 1.4 + V3(0, C.r15 and (C.hipBase + 1.05) or 3.05, 0)
+		S.ledgeHang = false
+		S.vaultStart = C.root.Position
+		S.vaultEnd = landPos
+		S.vaultKind = "mantle"
+		S.vaultDur = CFG.Parkour.MantleDuration
+		S.vaultT = S.vaultDur
+		S.stamina = max(0, S.stamina - CFG.Parkour.LedgePullStaminaCost)
+		AudioEngine.playAction("LedgeSuccess", 1.0, 0.04)
+		showToast("ПОДЪЁМ!", ACC)
+		AudioEngine.playCloth(0.85, C.root)
+		S.sh.parkour.pos:push(V3(0, -1.8, 0.9))
+		S.sh.parkour.rot:push(V3(-1.2, 0, 0))
+	else
+		S.ledgeHang = false
+		S.ledgeCD = S.t
+		AudioEngine.playAction("LedgeFail", 1.0, 0.05)
+		showToast("СРЫВ!", CFG.Visuals.DangerColor)
+		AudioEngine.playAction("WhooshHard", 0.8, 0.06, C.root)
+		S.sh.hit.pos:push(V3(0, 1.4, 0))
+		S.sh.hit.rot:push(V3(1.5, 0, (rand() - 0.5) * 1.2))
+	end
+	return true
+end
+
+UserInputService.InputBegan:Connect(function(input, gp)
+	local ut = input.UserInputType
+	if ut == Enum.UserInputType.Touch then
+		if S.settingsOpen then
+			return
+		end
+		if S.mgActive then
+			checkMiniGameTap()
+			return
+		end
+		if gp or not touchLayer.Visible then
+			return
+		end
+		local p = p2(input)
+		local b = hitButton(p)
+		if b then
+			touches[input] = { kind = "btn", b = b }
+			b.pressed = true
+			paintButton(b)
+			AudioEngine.playAction("BtnPress", 0.8, 0.05)
+			if b == btn.jump then
+				S.jumpHeld = true
+				doJump()
+			elseif b == btn.crouch then
+				setCrouch(not (S.crouch or S.slideT > 0))
+			elseif b == btn.sprint then
+				setSprint(not S.sprint)
+			elseif b == btn.dash then
+				doDash()
+			elseif b == btn.zoom then
+				setZoom(not S.zoom)
+			elseif b == btn.light then
+				setFlashlight(not S.flashlight)
+			elseif b == btn.freelook then
+				S.freeLook = not S.freeLook
+				AudioEngine.playAction(S.freeLook and "FreeLookIn" or "FreeLookOut", 1.0, 0.05)
+				syncToggles()
+			elseif b == btn.interact then
+				triggerInteract(true)
+			elseif b == btn.leanL then
+				S.leanDir = (S.leanDir == -1) and 0 or -1
+				AudioEngine.playCloth(0.30, C.root)
+				syncToggles()
+			elseif b == btn.leanR then
+				S.leanDir = (S.leanDir == 1) and 0 or 1
+				AudioEngine.playCloth(0.30, C.root)
+				syncToggles()
+			end
+			return
+		end
+		local vs = root.AbsoluteSize
+		local rel = p - root.AbsolutePosition
+		if rel.X < vs.X * 0.48 and rel.Y > vs.Y * 0.2 and not UI.input then
+			stickStart(input, p)
+		else
+			touches[input] = { kind = "look", last = p }
+		end
+	elseif ut == Enum.UserInputType.Keyboard and not gp then
+		local k = input.KeyCode
+		if k == Enum.KeyCode.M or k == Enum.KeyCode.Tab then
+			toggleSettings()
+			return
+		end
+		if S.settingsOpen then
+			return
+		end
+		if k == Enum.KeyCode.Space then
+			if checkMiniGameTap() then
+				return
+			end
+			S.jumpHeld = true
+			doJump()
+		elseif k == Enum.KeyCode.C or k == Enum.KeyCode.LeftControl then
+			setCrouch(not (S.crouch or S.slideT > 0))
+		elseif k == Enum.KeyCode.LeftShift then
+			setSprint(true)
+		elseif k == Enum.KeyCode.Q then
+			doDash()
+		elseif k == Enum.KeyCode.Z then
+			setZoom(not S.zoom)
+		elseif k == Enum.KeyCode.F then
+			setFlashlight(not S.flashlight)
+		elseif k == Enum.KeyCode.LeftAlt then
+			if not S.freeLook then
+				S.freeLook = true
+				AudioEngine.playAction("FreeLookIn", 1.0, 0.05)
+				syncToggles()
+			end
+		elseif k == Enum.KeyCode.G then
+			S.leanDir = (S.leanDir == -1) and 0 or -1
+			AudioEngine.playCloth(0.30, C.root)
+			syncToggles()
+		elseif k == Enum.KeyCode.H then
+			S.leanDir = (S.leanDir == 1) and 0 or 1
+			AudioEngine.playCloth(0.30, C.root)
+			syncToggles()
+		elseif k == Enum.KeyCode.T then
+			if C.tool and S.inspectT <= 0 then
+				S.inspectT = 1.65
+				AudioEngine.playAction("ToolEquip", 0.7, 0.08, C.root)
+			end
+		elseif k == Enum.KeyCode.Backspace then
+			if C.hum and not S.dead then
+				C.hum.Health = 0
+			end
+		elseif k == Enum.KeyCode.V then
+			S.mouseUnlocked = not S.mouseUnlocked
+		end
+	elseif ut == Enum.UserInputType.MouseButton2 and not gp and not S.settingsOpen then
+		setZoom(true)
+	elseif ut == Enum.UserInputType.MouseButton1 and not gp and S.mgActive then
+		checkMiniGameTap()
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	local ut = input.UserInputType
+	if activeSlider and (ut == Enum.UserInputType.MouseMovement or ut == Enum.UserInputType.Touch) then
+		local rel = (input.Position.X - activeSlider.rail.AbsolutePosition.X) / max(activeSlider.rail.AbsoluteSize.X, 1)
+		activeSlider.set(rel, false)
+		return
+	end
+	if S.settingsOpen then
+		return
+	end
+	if ut == Enum.UserInputType.Touch then
+		local tr = touches[input]
+		if not tr then
+			return
+		end
+		local p = p2(input)
+		if tr.kind == "stick" then
+			stickUpdate(p)
+		elseif tr.kind == "look" then
+			local d = p - tr.last
+			tr.last = p
+			S.lookDX = S.lookDX + d.X
+			S.lookDY = S.lookDY + d.Y
+		end
+	elseif ut == Enum.UserInputType.MouseMovement and UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+		S.lookDX = S.lookDX + input.Delta.X * CFG.Camera.MouseScale
+		S.lookDY = S.lookDY + input.Delta.Y * CFG.Camera.MouseScale
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	local ut = input.UserInputType
+	if activeSlider and (ut == Enum.UserInputType.MouseButton1 or ut == Enum.UserInputType.Touch) then
+		TweenService:Create(activeSlider.kScale, TI, { Scale = 1 }):Play()
+		activeSlider = nil
+	end
+	if ut == Enum.UserInputType.Touch then
+		local tr = touches[input]
+		if not tr then
+			return
+		end
+		touches[input] = nil
+		if tr.kind == "stick" then
+			stickEnd()
+		elseif tr.kind == "btn" then
+			tr.b.pressed = false
+			paintButton(tr.b)
+			if tr.b == btn.jump then
+				S.jumpHeld = false
+			elseif tr.b == btn.interact then
+				triggerInteract(false)
+			end
+		end
+	elseif ut == Enum.UserInputType.Keyboard then
+		local k = input.KeyCode
+		if k == Enum.KeyCode.Space then
+			S.jumpHeld = false
+		elseif k == Enum.KeyCode.LeftShift then
+			setSprint(false)
+		elseif k == Enum.KeyCode.LeftAlt then
+			if S.freeLook then
+				S.freeLook = false
+				AudioEngine.playAction("FreeLookOut", 1.0, 0.05)
+				syncToggles()
+			end
+		end
+	elseif ut == Enum.UserInputType.MouseButton2 then
+		setZoom(false)
+	end
+end)
+
+local function makeRayParams()
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	local ex = { C.char }
+	if VisualFX.LightPart then
+		ex[#ex + 1] = VisualFX.LightPart
+	end
+	rp.FilterDescendantsInstances = ex
+	rp.RespectCanCollide = true
+	return rp
+end
+
+local function canStand()
+	if not (C.root and C.char) then
+		return true
+	end
+	local rp = makeRayParams()
+	local o = C.root.Position + V3(0, C.baseEye * 0.4, 0)
+	return Workspace:Raycast(o, V3(0, C.baseEye * 0.6 + 1.4, 0), rp) == nil
+end
+
+local function getMoveDirWorld()
+	local kx, ky = 0, 0
+	if not UserInputService:GetFocusedTextBox() then
+		kx = (UserInputService:IsKeyDown(Enum.KeyCode.D) and 1 or 0) - (UserInputService:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
+		ky = (UserInputService:IsKeyDown(Enum.KeyCode.W) and 1 or 0) - (UserInputService:IsKeyDown(Enum.KeyCode.S) and 1 or 0)
+	end
+	local sx = clamp(S.stickX + kx, -1, 1)
+	local sy = clamp(S.stickY + ky, -1, 1)
+	local refYaw = S.freeLook and S.bodyYaw or S.yaw
+	local fwd = V3(-sin(refYaw), 0, -cos(refYaw))
+	local right = V3(cos(refYaw), 0, -sin(refYaw))
+	local v = right * sx + fwd * sy
+	if v.Magnitude > 0.1 then
+		return v.Unit, sx, sy
+	end
+	return fwd, sx, sy
+end
+
+local function startLedgeMiniGame()
+	S.mgActive = true
+	S.mgCursor = 0.05
+	S.mgDir = 1
+	local stamK = clamp(S.stamina / CFG.Stamina.Max, 0.25, 1)
+	S.mgZoneWidth = lerp(0.18, 0.34, stamK)
+	S.mgZoneStart = clamp(0.5 - S.mgZoneWidth * 0.5 + (rand() - 0.5) * 0.24, 0.15, 0.85 - S.mgZoneWidth)
+	S.mgSpeed = lerp(2.1, 1.45, stamK)
+	mgZone.Position = UDim2.fromScale(S.mgZoneStart, 0.5)
+	mgZone.Size = UDim2.fromScale(S.mgZoneWidth, 0.68)
+	mgFrame.Visible = true
+	AudioEngine.playAction("UIOpen", 0.65, 0.05)
+end
+
+local function tryVault()
+	if not (C.ready and C.root and C.hum) or S.dead or S.locked then
+		return false
+	end
+	if S.vaultT > 0 or S.rollT > 0 or S.ledgeHang then
+		return false
+	end
+	local rp = makeRayParams()
+	local fwd = V3(-sin(S.yaw), 0, -cos(S.yaw))
+	local rootPos = C.root.Position
+	local feetY = rootPos.Y - (C.r15 and (C.hipBase + 1.0) or 3.0)
+
+	local hitLow = Workspace:Raycast(rootPos + V3(0, -0.4, 0), fwd * CFG.Parkour.VaultForwardReach, rp)
+		or Workspace:Raycast(rootPos + V3(0, 1.0, 0), fwd * CFG.Parkour.VaultForwardReach, rp)
+	if not hitLow or abs(hitLow.Normal.Y) > 0.45 then
+		return false
+	end
+
+	local clearHigh = Workspace:Raycast(rootPos + V3(0, 3.6, 0), fwd * CFG.Parkour.VaultForwardReach, rp)
+	if clearHigh then
+		return false
+	end
+
+	local probeStart = V3(hitLow.Position.X, rootPos.Y + 4.2, hitLow.Position.Z) + fwd * 1.15
+	local downHit = Workspace:Raycast(probeStart, V3(0, -6.5, 0), rp)
+	if not downHit or downHit.Normal.Y < 0.65 then
+		return false
+	end
+
+	local height = downHit.Position.Y - feetY
+	if height < CFG.Parkour.VaultMinHeight or height > CFG.Parkour.VaultMaxHeight then
+		return false
+	end
+
+	local landPos = downHit.Position + V3(0, C.r15 and (C.hipBase + 1.05) or 3.05, 0) + fwd * 0.65
+	if Workspace:Raycast(landPos, V3(0, 2.2, 0), rp) then
+		return false
+	end
+
+	S.slideT = 0
+	S.wallSide = 0
+	S.wallT = 0
+	S.crouch = false
+	S.vaultStart = rootPos
+	S.vaultEnd = landPos
+	S.vaultKind = height > 3.1 and "mantle" or "vault"
+	S.vaultDur = S.vaultKind == "mantle" and CFG.Parkour.MantleDuration or CFG.Parkour.VaultDuration
+	S.vaultT = S.vaultDur
+
+	AudioEngine.playCloth(0.75, C.root)
+	AudioEngine.playMaterialStep(downHit.Material, 0.70, 1.10, C.root)
+	S.sh.parkour.pos:push(V3(0, -1.6, 0.8))
+	S.sh.parkour.rot:push(V3(-1.1, 0, (rand() - 0.5) * 0.9))
+	S.fovKick = S.fovKick + 4
+	syncToggles()
+	return true
+end
+
+setCrouch = function(on)
+	if S.dead or S.vaultT > 0 then
+		return
+	end
+	if S.ledgeHang and on then
+		S.ledgeHang = false
+		S.mgActive = false
+		mgFrame.Visible = false
+		S.ledgeCD = S.t
+		AudioEngine.playCloth(0.5, C.root)
+		return
+	end
+	if on and CFG.Parkour.EnableSlide and S.slideT <= 0 and S.airW < 0.25 and (S.sprint or S.spd > (C.ws and C.ws.base * 1.12 or 18)) and (S.t - S.slideCD) >= CFG.Parkour.SlideCooldown then
+		local dir = getMoveDirWorld()
+		S.slideDir = dir
+		S.slideT = CFG.Parkour.SlideDuration
+		S.slideCD = S.t
+		S.crouch = true
+		S.sprint = false
+		S.stamina = max(0, S.stamina - CFG.Parkour.SlideStaminaCost)
+		S.staminaRegenCD = CFG.Stamina.RegenDelay
+		AudioEngine.playAction("Slide", 1.0, 0.06, C.root)
+		AudioEngine.playCloth(0.85, C.root)
+		S.sh.parkour.pos:push(V3(0, -2.8, 1.4))
+		S.sh.parkour.rot:push(V3(0.45, 0, -0.95))
+		S.fovKick = S.fovKick + 7
+		syncToggles()
+		return
+	end
+	if not on and S.slideT > 0 then
+		if not canStand() then
+			return
+		end
+		S.slideT = 0
+		S.crouch = false
+		AudioEngine.playCloth(0.4, C.root)
+		syncToggles()
+		return
+	end
+	if on == S.crouch then
+		return
+	end
+	if not on and not canStand() then
+		AudioEngine.playAction("HurtImpact", 0.35, 0.08, C.root)
+		S.sh.hit.pos:push(V3(0, 0.6, 0))
+		S.sh.hit.rot:push(V3(0.9, 0, (rand() - 0.5) * 0.8))
+		return
+	end
+	S.crouch = on
+	if on then
+		S.sprint = false
+	end
+	AudioEngine.playCloth(on and 0.45 or 0.35, C.root)
+	local s = S.sh.crouch
+	if on then
+		s.pos:push(V3(0, -2.4, 0))
+		s.rot:push(V3(-0.35, 0, (rand() - 0.5) * 0.4))
+	else
+		s.pos:push(V3(0, 1.8, 0.4))
+		s.rot:push(V3(0.30, 0, (rand() - 0.5) * 0.3))
+	end
+	syncToggles()
+end
+
+setSprint = function(on)
+	if on and S.exhausted then
+		return
+	end
+	if on and S.crouch then
+		setCrouch(false)
+		if S.crouch then
+			return
+		end
+	end
+	if on ~= S.sprint then
+		AudioEngine.playCloth(on and 0.42 or 0.25, C.root)
+	end
+	S.sprint = on
+	S.sprintIdle = 0
+	syncToggles()
+end
+
+setZoom = function(on)
+	if S.dead then
+		return
+	end
+	if on ~= S.zoom then
+		AudioEngine.playAction(on and "ZoomIn" or "ZoomOut", 1.0, 0.04)
+	end
+	S.zoom = on
+	syncToggles()
+end
+
+setFlashlight = function(on)
+	S.flashlight = on
+	VisualFX.setFlashlight(on, CurrentCamera)
+	AudioEngine.playAction(on and "FlashlightOn" or "FlashlightOff", 1.0, 0.03)
+	S.sh.tool.rot:push(V3(on and -0.45 or 0.35, 0, 0))
+	syncToggles()
+end
+
+doDash = function()
+	if not (C.ready and C.root) or S.dead or S.locked or S.vaultT > 0 or S.ledgeHang then
+		return
+	end
+	if S.exhausted or (S.t - S.dashCD) < CFG.Parkour.DashCooldown then
+		return
+	end
+	if S.airW > 0.3 and S.airDashUsed then
+		return
+	end
+
+	local dir, sx = getMoveDirWorld()
+	S.dashDir = dir
+	S.dashT = CFG.Parkour.DashDuration
+	S.dashCD = S.t
+	S.stamina = max(0, S.stamina - CFG.Parkour.DashStaminaCost)
+	S.staminaRegenCD = CFG.Stamina.RegenDelay
+	if S.airW > 0.3 then
+		S.airDashUsed = true
+	end
+	if S.slideT > 0 then
+		S.slideT = 0
+	end
+	if S.crouch and canStand() then
+		S.crouch = false
+	end
+
+	AudioEngine.playParkourBurst("dash", C.root)
+	S.sh.parkour.pos:push(V3(-sx * 1.4, 0.4, 2.4))
+	S.sh.parkour.rot:push(V3(-0.6, 0, -sx * 1.4))
+	S.fovKick = S.fovKick + 8.5
+	syncToggles()
+end
+
+doJump = function()
+	if not C.hum or S.dead then
+		return
+	end
+	if S.ledgeHang then
+		if not S.mgActive then
+			startLedgeMiniGame()
+		end
+		return
+	end
+	if S.wallSide ~= 0 and C.root then
+		local fwd = V3(-sin(S.yaw), 0, -cos(S.yaw))
+		local jumpVel = S.wallNormal * CFG.Parkour.WallJumpOut + fwd * CFG.Parkour.WallJumpForward + V3(0, CFG.Parkour.WallJumpUp, 0)
+		C.root.AssemblyLinearVelocity = jumpVel
+		S.airMomentum = V3(jumpVel.X, 0, jumpVel.Z)
+		S.wallCD = S.t
+		S.wallSide = 0
+		S.wallT = 0
+		AudioEngine.playParkourBurst("walljump", C.root)
+		S.jumpS:push(V3(12, 0, 0))
+		S.sh.parkour.pos:push(V3(-S.wallNormal.X * 1.5, -2.0, 0))
+		S.sh.parkour.rot:push(V3(0.7, 0, -S.wallSide * 1.2))
+		S.fovKick = S.fovKick + 5
+		return
+	end
+	if tryVault() then
+		return
+	end
+	if S.slideT > 0 and C.root then
+		S.slideT = 0
+		if canStand() then
+			S.crouch = false
+		end
+		local v = C.root.AssemblyLinearVelocity
+		local jp = C.hum.JumpPower > 0 and C.hum.JumpPower or 50
+		local boost = V3(v.X * 1.12, max(v.Y, jp), v.Z * 1.12)
+		C.root.AssemblyLinearVelocity = boost
+		S.airMomentum = V3(boost.X, 0, boost.Z)
+		AudioEngine.playAction("Jump", 1.1, 0.06, C.root)
+		AudioEngine.playAction("WhooshSoft", 0.8, 0.06, C.root)
+		S.fovKick = S.fovKick + 4
+		syncToggles()
+		return
+	end
+	if S.crouch then
+		setCrouch(false)
+	end
+	S.stamina = max(0, S.stamina - CFG.Stamina.JumpCost)
+	S.staminaRegenCD = 0.5
+	C.hum.Jump = true
+end
+
+local function onJump()
+	AudioEngine.playAction("Jump", 0.95, 0.08, C.root)
+	AudioEngine.playCloth(0.45, C.root)
+	S.jumpS:push(V3(11, 0, 0))
+	S.jumpLeg = -S.jumpLeg
+	S.sh.jump.pos:push(V3(0, -1.7, 0))
+	S.sh.jump.rot:push(V3(0.5, (rand() - 0.5) * 0.3, (rand() - 0.5) * 0.6))
+end
+
+local function onLand(impact)
+	if S.t - S.lastLand < 0.15 then
+		return
+	end
+	S.lastLand = S.t
+	S.airDashUsed = false
+	S.wallSide = 0
+	S.wallT = 0
+	S.lastWallInst = nil
+	S.airMomentum = V3(0, 0, 0)
+
+	local _, _, sy = getMoveDirWorld()
+	if CFG.Parkour.AutoRoll and impact > CFG.Parkour.RollFallThreshold and (S.crouch or S.sprint or sy > 0.25) and not S.dead then
+		S.rollT = S.rollDur
+		AudioEngine.playCloth(1.0, C.root)
+		AudioEngine.playAction("WhooshHard", 0.75, 0.06, C.root)
+		if C.hum and C.root then
+			AudioEngine.playMaterialStep(C.hum.FloorMaterial, 1.25, 0.85, C.root)
+		end
+		S.sh.parkour.pos:push(V3(0, -3.5, 1.5))
+		S.sh.parkour.rot:push(V3(-1.4, 0, (rand() - 0.5) * 1.0))
+		S.fovKick = S.fovKick + 7
+		return
+	end
+
+	local i = max(clamp((impact - 18) / 70, 0, 1.3), 0.12)
+	if C.hum and C.root then
+		AudioEngine.playLandingSequence(C.hum.FloorMaterial, impact, C.root)
+	end
+	S.landS:push(V3(15 * i, 0, 0))
+	S.sh.land.pos:push(V3((rand() - 0.5) * 1.2 * i, -(1.8 + 9 * i), 0))
+	S.sh.land.rot:push(V3(-(0.3 + 1.6 * i), (rand() - 0.5) * 0.8 * i, (rand() - 0.5) * 2.8 * i))
+	if i > 0.7 then
+		S.rumble = max(S.rumble, 0.35 + (i - 0.7))
+		S.hurtFlash = max(S.hurtFlash, 0.35)
+	end
+end
+
+local function onHurt(delta)
+	local maxH = C.hum and max(C.hum.MaxHealth, 1) or 100
+	local i = clamp(delta / maxH * 3, 0.15, 1.5)
+	AudioEngine.playAction("HurtImpact", clamp(0.6 + 0.5 * i, 0.4, 1.2), 0.08, C.root)
+	S.hurtFlash = clamp(S.hurtFlash + 0.65 * i, 0, 1)
+	if i > 0.45 then
+		S.hurtMuffleT = CFG.Audio.HurtMuffleDuration
+	end
+	local h = S.sh.hit
+	h.pos:push(V3((rand() - 0.5) * 5 * i, (rand() - 0.5) * 3 * i, 1.2 * i))
+	h.rot:push(V3(-(1.5 + rand() * 3) * i, (rand() - 0.5) * 5 * i, (rand() - 0.5) * 9 * i))
+	S.fovKick = S.fovKick + 6 * i
+	S.rumble = max(S.rumble, 0.5 * i)
+end
+
+local function onToolUse()
+	AudioEngine.playAction("ToolUse", 0.9, 0.08, C.root)
+	local s = S.sh.tool
+	s.pos:push(V3((rand() - 0.5) * 0.6, 0.35, 1.4))
+	s.rot:push(V3(1.1 + rand() * 0.6, (rand() - 0.5) * 0.7, (rand() - 0.5) * 1.2))
+	S.recoil:push(V3(7, 0, 0))
+end
+
+local function onEquip()
+	AudioEngine.playAction("ToolEquip", 0.95, 0.06, C.root)
+	local s = S.sh.tool
+	s.rot:push(V3(-0.8, 0, (rand() - 0.5) * 0.5))
+	S.recoil:push(V3(-5, 0, 0))
+end
+
+local function footstep(side)
+	local s = clamp(S.spd / max(C.ws.base, 4), 0, 1.5) * (1 - 0.5 * S.crouchW)
+	local st = S.sh.step
+	st.pos:push(V3(side * 0.12 * s, -(0.35 + 1.7 * s), S.sprintK > 0.5 and 0.5 * s or 0))
+	st.rot:push(V3(-(0.10 + 0.6 * s), side * 0.05 * s, -side * (0.10 + 0.55 * s)))
+	if C.hum and C.root then
+		local vol = (CFG.Audio.FootstepBaseVol + CFG.Audio.FootstepSprintBoost * S.sprintK) * (0.55 + 0.55 * s) * (1 - 0.45 * S.crouchW)
+		AudioEngine.playMaterialStep(C.hum.FloorMaterial, vol, 1.0, C.root)
+		if S.sprintK > 0.45 then
+			AudioEngine.playCloth(0.22 * S.sprintK, C.root)
+		end
+	end
+end
+
+local FIELDS = {
+	"hipR", "hipL", "hipRz", "hipLz", "knR", "knL", "anR", "anL",
+	"shR", "shL", "shRa", "shLa", "shRt", "shLt", "elR", "elL", "wrR", "wrL",
+	"wX", "wY", "wZ", "rY", "rZ", "rYaw", "rRoll", "rPitch",
+}
+
+local function newPose()
+	local p = {}
+	for i = 1, #FIELDS do
+		p[FIELDS[i]] = 0
+	end
+	return p
+end
+
+local function blendPose(a, b, w)
+	if w <= 0.001 then
+		return a
+	end
+	for i = 1, #FIELDS do
+		local f = FIELDS[i]
+		a[f] = a[f] + (b[f] - a[f]) * w
+	end
+	return a
+end
+
+local function groundPose(t)
+	local p = newPose()
+	local mw = S.moveW
+	local rk = S.runK
+	local sk = S.sprintK
+	local cw = S.crouchW
+	local ph = S.phase
+	local fa = S.fa
+	local lat = S.dirS
+	local stamFatigue = clamp((50 - S.stamina) / 50, 0, 1)
+	local br = sin(t * (1.45 + (1 - S.hp) * 1.1 + stamFatigue * 2.2))
+
+	local rSh = 0.92 + (0.03 + 0.04 * stamFatigue) * br
+	local rEl = 1.08 + 0.04 * br
+	local rest = { shR = rSh, shL = rSh, elR = rEl, elL = rEl, wr = -0.10 }
+
+	local upK = S.slopeUp
+	local hipA = lerp(lerp(0.42, 0.68, rk), 0.85, sk) * (1 - 0.35 * cw) + 0.22 * upK
+	local knS  = lerp(lerp(0.95, 1.35, rk), 1.55, sk) * (1 - 0.30 * cw) + 0.55 * upK
+	local knL  = lerp(0.16, 0.34, rk)
+	local armB = lerp(lerp(0.85, 0.95, rk), 0.92, sk)
+	local armA = lerp(lerp(0.34, 0.58, rk), 0.84, sk) * (1 - 0.30 * cw)
+	local elB  = lerp(lerp(1.05, 1.35, rk), 1.75, sk)
+	local elA  = lerp(0.12, 0.40, rk)
+
+	for side = 1, 2 do
+		local phi = ph + (side == 2 and PI or 0)
+		local s1 = sin(phi)
+		local hip = hipA * s1 * fa + 0.06 + 0.08 * rk + 0.28 * upK
+		local kn = knS * (max(0, cos(phi + 0.5)) ^ 1.2) + knL * max(0, sin(2 * (phi - PI / 2 - 0.1)))
+		local toe = max(0, -sin(phi + 0.25))
+		local an = (kn - hip) * 0.6 - 0.30 * toe * (0.4 + rk * 0.6)
+		local abd = 0.05 + lat * (side == 1 and 1 or -1) * 0.36 * (0.5 + 0.5 * s1)
+		if side == 1 then
+			p.hipR = lerp(0, hip, mw)
+			p.knR = lerp(0.04, kn, mw)
+			p.anR = lerp(0, an, mw)
+			p.hipRz = lerp(0.05, abd, mw)
+		else
+			p.hipL = lerp(0, hip, mw)
+			p.knL = lerp(0.04, kn, mw)
+			p.anL = lerp(0, an, mw)
+			p.hipLz = lerp(0.05, abd, mw)
+		end
+	end
+
+	if S.turnShuffleT > 0 then
+		local k = sin((S.turnShuffleT / CFG.Movement.TurnShuffleDuration) * PI) * (1 - mw)
+		p.hipR = p.hipR + 0.28 * k * S.turnDir
+		p.hipL = p.hipL - 0.22 * k * S.turnDir
+		p.knR  = p.knR + 0.45 * k
+		p.knL  = p.knL + 0.35 * k
+	end
+
+	local swing = sin(ph) * fa
+	p.shR = lerp(rest.shR, armB - armA * swing, mw)
+	p.shL = lerp(rest.shL, armB + armA * swing, mw)
+	p.elR = lerp(rest.elR, elB + elA * (0.5 - 0.5 * swing), mw)
+	p.elL = lerp(rest.elL, elB + elA * (0.5 + 0.5 * swing), mw)
+	p.shRa = lerp(0.10, 0.12, mw)
+	p.shLa = lerp(0.10, 0.12, mw)
+	p.wrR = rest.wr
+	p.wrL = rest.wr
+
+	local tw = sin(ph) * mw
+	p.rYaw = 0.10 * tw * (0.7 + 0.5 * rk) * fa
+	p.wY = -1.3 * p.rYaw
+	p.rRoll = 0.03 * tw
+	p.wZ = -0.03 * tw
+	if mw < 0.05 and S.crouchW < 0.1 and S.idleStillT > 2.2 then
+		local ws = sin(t * 0.55) * clamp((S.idleStillT - 2.2) / 1.5, 0, 1)
+		p.hipRz = p.hipRz + 0.06 * ws
+		p.hipLz = p.hipLz - 0.06 * ws
+		p.wZ = p.wZ + 0.04 * ws
+		p.rRoll = p.rRoll - 0.03 * ws
+		p.shR = p.shR + 0.04 * ws
+		p.shL = p.shL - 0.04 * ws
+	end
+	p.wX = -(0.06 + 0.10 * rk + 0.14 * sk + 0.22 * upK) * mw + 0.14 * S.slopeDown * mw - 0.16 * cw
+	p.rY = 0.05 * cos(2 * ph) * mw * (1 + 0.8 * rk + 0.8 * sk)
+	return p
+end
+
+local function airPose(t)
+	local p = newPose()
+	local up = S.riseK
+	local lg = S.jumpLeg
+	local fall = clamp(-S.vy / 80, 0, 1)
+	local flut = sin(t * 14) * 0.06 * fall
+	local leadHip = lerp(0.35, 0.90, up)
+	local leadKn = lerp(0.45, 1.25, up)
+	local trailHip = lerp(0.10, -0.14, up)
+	local trailKn = lerp(0.35, 1.15, up)
+	local an = lerp(-0.45, -0.15, up)
+	if lg == 1 then
+		p.hipR, p.knR = leadHip, leadKn
+		p.hipL, p.knL = trailHip, trailKn
+	else
+		p.hipR, p.knR = trailHip, trailKn
+		p.hipL, p.knL = leadHip, leadKn
+	end
+	p.anR = an + flut
+	p.anL = an - flut
+	p.hipRz = 0.08 + 0.10 * (1 - up)
+	p.hipLz = 0.08 + 0.10 * (1 - up)
+	local jx = S.jumpS.x.X
+	local flail = sin(t * 9) * 0.25 * fall
+	p.shR = lerp(0.85, 1.55, up) + jx * 0.55
+	p.shL = p.shR
+	p.shRa = lerp(0.85, 0.30, up) + flail
+	p.shLa = lerp(0.85, 0.30, up) - flail
+	p.elR = lerp(0.5, 0.9, up)
+	p.elL = lerp(0.5, 0.9, up)
+	p.wX = lerp(0.05, -0.10, up)
+	return p
+end
+
+local function ledgePose(t)
+	local p = newPose()
+	local s = sin(S.shimmyPh)
+	p.shR = 2.75 + 0.22 * s
+	p.shL = 2.75 - 0.22 * s
+	p.elR = 0.35 + 0.25 * max(0, -s)
+	p.elL = 0.35 + 0.25 * max(0, s)
+	p.shRa = 0.12
+	p.shLa = 0.12
+	p.hipR = 0.25 + 0.15 * s
+	p.hipL = 0.25 - 0.15 * s
+	p.knR = 0.45
+	p.knL = 0.45
+	p.wX = 0.06 + sin(t * 2.2) * 0.03
+	return p
+end
+
+local function slidePose()
+	local p = newPose()
+	p.rY = -1.35
+	p.rPitch = 0.52
+	p.wX = 0.22
+	p.rRoll = -0.14
+	p.hipR = 1.48
+	p.knR = 0.18
+	p.anR = -0.35
+	p.hipL = 0.55
+	p.knL = 1.75
+	p.anL = 0.35
+	p.hipRz = 0.14
+	p.hipLz = 0.28
+	p.shR = -0.45
+	p.elR = 0.60
+	p.shRa = 0.45
+	p.shL = 1.15
+	p.elL = 0.80
+	p.shLa = 0.25
+	return p
+end
+
+local function wallRunPose(t)
+	local p = newPose()
+	local side = S.wallSide ~= 0 and S.wallSide or 1
+	local s = sin(t * 14)
+	p.rRoll = -side * 0.28
+	p.wZ = -side * 0.14
+	p.wX = -0.22
+	p.hipR = 0.35 + 0.65 * s
+	p.knR = 0.80 + 0.50 * max(0, -s)
+	p.hipL = 0.35 - 0.65 * s
+	p.knL = 0.80 + 0.50 * max(0, s)
+	if side == 1 then
+		p.shR, p.elR, p.shRa = 1.60, 0.60, 0.55
+		p.shL, p.elL, p.shLa = 0.80 - 0.50 * s, 1.30, 0.15
+	else
+		p.shL, p.elL, p.shLa = 1.60, 0.60, 0.55
+		p.shR, p.elR, p.shRa = 0.80 + 0.50 * s, 1.30, 0.15
+	end
+	return p
+end
+
+local function vaultPose()
+	local p = newPose()
+	local k = 1 - clamp(S.vaultT / max(S.vaultDur, 0.01), 0, 1)
+	local push = sin(k * PI)
+	p.wX = -0.35 * push
+	p.shR = lerp(1.9, 0.6, k)
+	p.shL = lerp(1.9, 0.6, k)
+	p.elR = 0.4 + 0.6 * push
+	p.elL = 0.4 + 0.6 * push
+	p.shRa = 0.22
+	p.shLa = 0.22
+	p.hipR = 1.15 * push
+	p.knR = 1.50 * push
+	p.hipL = 0.75 * push
+	p.knL = 1.30 * push
+	return p
+end
+
+local function wallSlidePose(t)
+	local p = newPose()
+	p.wX = -0.18
+	p.wY = -0.15
+	p.shR = 2.15
+	p.elR = 0.45
+	p.shRa = 0.25
+	p.shL = 0.85
+	p.elL = 1.10
+	p.shLa = 0.35
+	p.hipR = 0.45
+	p.knR = 0.95
+	p.hipL = 0.15
+	p.knL = 0.55
+	p.rZ = 0.08
+	return p
+end
+
+local function dashPose()
+	local p = newPose()
+	p.wX = -0.34
+	p.shR = 1.35
+	p.shL = 1.35
+	p.elR = 1.15
+	p.elL = 1.15
+	p.shRa = 0.25
+	p.shLa = 0.25
+	p.hipR = 0.45
+	p.hipL = -0.35
+	p.knR = 0.85
+	p.knL = 0.35
+	return p
+end
+
+local function seatPose(t)
+	local p = newPose()
+	p.hipR = 1.5
+	p.hipL = 1.5
+	p.knR = 1.5
+	p.knL = 1.5
+	p.hipRz = 0.06
+	p.hipLz = 0.06
+	p.shR = 0.7
+	p.shL = 0.7
+	p.elR = 1.2
+	p.elL = 1.2
+	p.shRa = 0.15
+	p.shLa = 0.15
+	p.wX = 0.02 + sin(t * 1.4) * 0.01
+	return p
+end
+
+local function climbPose()
+	local p = newPose()
+	local s = sin(S.cph)
+	p.shR = 2.5 + 0.55 * s
+	p.shL = 2.5 - 0.55 * s
+	p.elR = 0.5 + 0.4 * max(0, -s)
+	p.elL = 0.5 + 0.4 * max(0, s)
+	p.shRa = 0.15
+	p.shLa = 0.15
+	p.hipR = 0.55 - 0.45 * s
+	p.hipL = 0.55 + 0.45 * s
+	p.knR = 0.9 + 0.4 * s
+	p.knL = 0.9 - 0.4 * s
+	p.hipRz = 0.10
+	p.hipLz = 0.10
+	p.wX = -0.05
+	return p
+end
+
+local function swimPose()
+	local p = newPose()
+	local s = sin(S.sph)
+	local k = sin(S.sph * 2)
+	p.shR = 1.4 + 1.0 * s
+	p.shL = 1.4 - 1.0 * s
+	p.elR = 0.7 + 0.4 * max(0, s)
+	p.elL = 0.7 + 0.4 * max(0, -s)
+	p.shRa = 0.30
+	p.shLa = 0.30
+	p.hipR = 0.18 * k
+	p.hipL = -0.18 * k
+	p.knR = 0.30 + 0.25 * k
+	p.knL = 0.30 - 0.25 * k
+	p.wX = -0.32
+	return p
+end
+
+local function computePose(t)
+	local p = groundPose(t)
+	blendPose(p, airPose(t), S.airW)
+
+	local land = clamp(S.landS.x.X, -0.25, 1.25)
+	local ag = 1 - 0.85 * S.airW
+	local b = (S.crouchW + land * (1 - 0.4 * S.crouchW)) * ag * (1 - S.slideW)
+	if C.r15 then
+		p.hipR = p.hipR + b
+		p.hipL = p.hipL + b
+		p.knR = p.knR + 1.8 * b
+		p.knL = p.knL + 1.8 * b
+		p.anR = p.anR + 0.75 * b
+		p.anL = p.anL + 0.75 * b
+	else
+		p.rY = p.rY - 1.05 * b
+		p.hipR = p.hipR + 1.05 * b
+		p.hipL = p.hipL + 0.75 * b
+		p.hipRz = p.hipRz + 0.14 * b
+		p.hipLz = p.hipLz + 0.14 * b
+	end
+	p.rY = p.rY - C.drop * land * ag
+	p.wX = p.wX - 0.22 * b
+
+	local lc = land * ag
+	p.shR = p.shR + 0.14 * S.crouchW + 0.25 * lc
+	p.shL = p.shL + 0.14 * S.crouchW + 0.25 * lc
+	p.shRa = p.shRa + 0.35 * lc
+	p.shLa = p.shLa + 0.35 * lc
+
+	if S.slideW > 0.01 then
+		blendPose(p, slidePose(), S.slideW)
+	end
+	if S.wallW  > 0.01 then
+		blendPose(p, wallRunPose(t), S.wallW)
+	end
+	if S.ledgeW > 0.01 then
+		blendPose(p, ledgePose(t), S.ledgeW)
+	end
+	if S.vaultW > 0.01 then
+		blendPose(p, vaultPose(), S.vaultW)
+	end
+	if S.dashW  > 0.01 then
+		blendPose(p, dashPose(), S.dashW)
+	end
+	if S.wallSlideW > 0.01 then
+		blendPose(p, wallSlidePose(t), S.wallSlideW)
+	end
+
+	if S.seatW  > 0.01 then
+		blendPose(p, seatPose(t), S.seatW)
+	end
+	if S.climbW > 0.01 then
+		blendPose(p, climbPose(), S.climbW)
+	end
+	if S.swimW  > 0.01 then
+		blendPose(p, swimPose(), S.swimW)
+	end
+
+	p.wY = p.wY + clamp(S.headYaw * 0.25, -0.35, 0.35)
+	p.wZ = p.wZ - S.leanSpring.x * CFG.Lean.TorsoTilt
+	p.rRoll = p.rRoll - S.leanSpring.x * 0.10
+	if S.hp < 0.35 and S.moveW > 0.1 then
+		local limp = clamp((0.35 - S.hp) / 0.35, 0, 1) * S.moveW
+		p.hipR = p.hipR * (1 - 0.25 * limp)
+		p.wZ = p.wZ + 0.10 * limp * sin(S.phase)
+	end
+
+	local tw = max(S.toolW, S.zoomW * 0.45)
+	if tw > 0.01 then
+		local fig8X = sin(t * 1.6) * 0.03 * (1 - S.zoomW)
+		local fig8Y = sin(t * 3.2) * 0.02 * (1 - S.zoomW)
+		p.shR = lerp(p.shR, 1.50 + fig8Y, tw)
+		p.elR = lerp(p.elR, 0.30, tw)
+		p.shRa = lerp(p.shRa, 0.04 + fig8X, tw)
+		p.shL = lerp(p.shL, 1.20, tw)
+		p.elL = lerp(p.elL, 0.95, tw)
+	end
+	if S.inspectT > 0 and C.tool then
+		local ik = sin(clamp(S.inspectT / 1.65, 0, 1) * PI)
+		p.shR = p.shR + 0.35 * ik
+		p.shRt = p.shRt + 0.55 * ik
+		p.elR = p.elR + 0.65 * ik
+		p.wrR = p.wrR - 0.35 * ik
+	end
+
+	if S.wallBraceW > 0.01 and S.ledgeW < 0.2 then
+		local wb = S.wallBraceW
+		p.shR = lerp(p.shR, 0.65, wb * 0.70)
+		p.elR = lerp(p.elR, 1.85, wb * 0.80)
+		p.shRa = lerp(p.shRa, 0.35, wb * 0.60)
+		p.shL = lerp(p.shL, 0.55, wb * 0.60)
+		p.elL = lerp(p.elL, 1.65, wb * 0.70)
+	end
+
+	local downK = sstep(clamp(-S.camPitch / 1.15, 0, 1))
+	local pf = clamp(S.camPitch, -0.55, 1.2) * 0.85 * (1 - 0.7 * S.seatW) * (1 - 0.9 * S.climbW) * (1 - 0.8 * S.ledgeW)
+	local rc = S.recoil.x.X
+	local sw = S.sway.x
+	p.shR = p.shR + pf + sw.X + rc
+	p.shL = p.shL + pf + sw.X + rc * 0.6
+	p.shRa = p.shRa + sw.Y
+	p.shLa = p.shLa - sw.Y
+
+	if tw < 0.2 and S.climbW < 0.2 and S.ledgeW < 0.2 then
+		p.shR = p.shR - 0.42 * downK
+		p.shL = p.shL - 0.42 * downK
+		p.shRa = p.shRa + 0.16 * downK
+		p.shLa = p.shLa + 0.16 * downK
+	end
+
+	if S.camPitch >= 0 then
+		p.wX = p.wX + S.camPitch * 0.16 * (1 - S.seatW)
+	else
+		p.wX = p.wX + 0.16 * downK * (1 - S.seatW)
+		p.rZ = p.rZ + 0.22 * downK * (1 - S.seatW)
+	end
+
+	return p
+end
+
+local function setJoint(key, cf)
+	local j = C.J[key]
+	if j then
+		j.m.Transform = j.inv * cf * j.rot
+	end
+end
+
+local function applyPose(p)
+	if C.r15 then
+		setJoint("root",  CF(0, p.rY, p.rZ) * ANG(p.rPitch, p.rYaw, p.rRoll))
+		setJoint("waist", ANG(p.wX, p.wY, p.wZ))
+		setJoint("rSh",   ANG(p.shR, p.shRt, p.shRa))
+		setJoint("lSh",   ANG(p.shL, -p.shLt, -p.shLa))
+		setJoint("rEl",   ANG(p.elR, 0, 0))
+		setJoint("lEl",   ANG(p.elL, 0, 0))
+		setJoint("rWr",   ANG(p.wrR, 0, 0))
+		setJoint("lWr",   ANG(p.wrL, 0, 0))
+		setJoint("rHip",  ANG(p.hipR, 0, p.hipRz))
+		setJoint("lHip",  ANG(p.hipL, 0, -p.hipLz))
+		setJoint("rKn",   ANG(-p.knR, 0, 0))
+		setJoint("lKn",   ANG(-p.knL, 0, 0))
+		setJoint("rAnk",  ANG(p.anR, 0, 0))
+		setJoint("lAnk",  ANG(p.anL, 0, 0))
+	else
+		local torsoPitch = p.rPitch + p.wX
+		local torsoYaw = p.rYaw + p.wY
+		local torsoRoll = p.rRoll + p.wZ
+		setJoint("root", CF(0, p.rY, p.rZ) * ANG(torsoPitch, torsoYaw, torsoRoll))
+
+		local rArmPitch = p.shR + p.elR * 0.42 - torsoPitch * 0.55
+		local lArmPitch = p.shL + p.elL * 0.42 - torsoPitch * 0.55
+		setJoint("rSh", ANG(rArmPitch, p.shRt, p.shRa))
+		setJoint("lSh", ANG(lArmPitch, -p.shLt, -p.shLa))
+
+		local hipComp = -torsoPitch * 0.45 * (1 - S.airW)
+		setJoint("rHip", ANG(p.hipR + hipComp, 0, p.hipRz))
+		setJoint("lHip", ANG(p.hipL + hipComp, 0, -p.hipLz))
+	end
+end
+
+local HST = Enum.HumanoidStateType
+local AP = Enum.AnimationPriority
+
+local function stopBaseAnimations()
+	if not C.animator and C.hum then
+		C.animator = C.hum:FindFirstChildOfClass("Animator")
+	end
+	local ext = false
+	if C.animator then
+		for _, tr in ipairs(C.animator:GetPlayingAnimationTracks()) do
+			if tr.Priority.Value < AP.Action2.Value then
+				tr:Stop(0)
+			else
+				ext = true
+			end
+		end
+	end
+	return ext
+end
+
+local function step(dt)
+	CurrentCamera = Workspace.CurrentCamera
+	if not CurrentCamera then
+		return
+	end
+	dt = min(dt, 1 / 20)
+	if CurrentCamera.CameraType ~= Enum.CameraType.Scriptable then
+		CurrentCamera.CameraType = Enum.CameraType.Scriptable
+	end
+	if UserInputService.MouseEnabled and not UserInputService.TouchEnabled then
+		local unlock = S.mouseUnlocked or S.settingsOpen
+		UserInputService.MouseBehavior = unlock and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+		UserInputService.MouseIconEnabled = unlock
+	end
+	if not C.ready then
+		return
+	end
+	local hum = C.hum
+	local rootPart = C.root
+	if not (hum.Parent and rootPart.Parent) then
+		return
+	end
+	S.t = S.t + dt
+	local t = S.t
+	local sh = S.sh
+
+	local sensMult = lerp(1, CFG.Camera.ZoomSensScale, S.zoomW)
+	local dyaw = -S.lookDX * CFG.Camera.Sensitivity * sensMult
+	local dpit = -S.lookDY * CFG.Camera.Sensitivity * sensMult * (CFG.Camera.InvertY and -1 or 1)
+	S.lookDX = 0
+	S.lookDY = 0
+	if S.dead or S.settingsOpen then
+		dyaw = 0
+		dpit = 0
+	end
+
+	if S.freeLook then
+		S.headYaw = clamp(S.headYaw + dyaw, -CFG.Camera.FreeLookLimit, CFG.Camera.FreeLookLimit)
+		S.yaw = S.bodyYaw + S.headYaw
+	else
+		S.headYaw = lerp(S.headYaw, 0, damp(14, dt))
+		S.yaw = S.yaw + dyaw
+	end
+	S.pitch = clamp(S.pitch + dpit, -CFG.Camera.PitchLimit, CFG.Camera.PitchLimit)
+
+	local smoothRate = lerp(60, 11, CFG.Camera.Smoothness)
+	S.camYaw = lerp(S.camYaw, S.yaw, damp(smoothRate, dt))
+	S.camPitch = lerp(S.camPitch, S.pitch, damp(smoothRate, dt))
+
+	local a = damp(16, dt)
+	S.yawRate = lerp(S.yawRate, clamp(dyaw / dt, -14, 14), a)
+	S.pitchRate = lerp(S.pitchRate, clamp(dpit / dt, -10, 10), a)
+
+	if S.mgActive then
+		S.mgCursor = S.mgCursor + S.mgDir * S.mgSpeed * dt
+		if S.mgCursor >= 0.96 then
+			S.mgCursor = 0.96
+			S.mgDir = -1
+		elseif S.mgCursor <= 0.04 then
+			S.mgCursor = 0.04
+			S.mgDir = 1
+		end
+		mgCursor.Position = UDim2.fromScale(S.mgCursor, 0.5)
+	end
+
+	local st = hum:GetState()
+	local seated = hum.Sit or st == HST.Seated
+	local climbing = st == HST.Climbing
+	local swimming = st == HST.Swimming
+	local ragdoll = st == HST.Physics or st == HST.PlatformStanding or st == HST.FallingDown
+		or st == HST.Ragdoll or hum.PlatformStand
+	local locked = seated or climbing or ragdoll or S.dead or S.ledgeHang
+
+	if seated ~= S.wasSeated then
+		S.wasSeated = seated
+		AudioEngine.playAction("SeatCreak", seated and 1.0 or 0.7, 0.08, rootPart)
+	end
+	if swimming ~= S.wasSwimming then
+		S.wasSwimming = swimming
+		if swimming then
+			AudioEngine.playAction("WaterSplash", 1.0, 0.1, rootPart)
+		end
+	end
+	S.wasClimbing = climbing
+
+	local _, ry = rootPart.CFrame:ToEulerAnglesYXZ()
+	if S.ledgeHang then
+		local targetYaw = atan2(S.ledgeNormal.X, S.ledgeNormal.Z)
+		local diff = MathUtil.angleDiff(targetYaw, S.bodyYaw)
+		S.bodyYaw = S.bodyYaw + diff * damp(CFG.Movement.BodyTurnRate, dt)
+		rootPart.CFrame = CF(S.ledgePos) * ANG(0, S.bodyYaw, 0)
+	elseif locked then
+		if (seated or climbing) and not S.locked then
+			S.yaw = ry
+			S.camYaw = ry
+		end
+		S.bodyYaw = ry
+	elseif not S.freeLook then
+		local diff = MathUtil.angleDiff(S.yaw, S.bodyYaw)
+		if S.moveW < 0.08 and abs(diff) < CFG.Movement.TurnInPlaceThreshold then
+		else
+			if S.moveW < 0.08 and abs(diff) >= CFG.Movement.TurnInPlaceThreshold and S.turnShuffleT <= 0 then
+				S.turnShuffleT = CFG.Movement.TurnShuffleDuration
+				S.turnDir = diff >= 0 and 1 or -1
+				AudioEngine.playMaterialStep(hum.FloorMaterial, 0.42, 1.08, rootPart)
+				AudioEngine.playCloth(0.20, rootPart)
+			end
+			S.bodyYaw = S.bodyYaw + diff * damp(CFG.Movement.BodyTurnRate, dt)
+		end
+		rootPart.CFrame = CF(rootPart.Position) * ANG(0, S.bodyYaw, 0)
+	else
+		rootPart.CFrame = CF(rootPart.Position) * ANG(0, S.bodyYaw, 0)
+	end
+	S.locked = locked
+	if S.turnShuffleT > 0 then
+		S.turnShuffleT = max(0, S.turnShuffleT - dt)
+	end
+	if S.moveW < 0.08 and S.airW < 0.1 and not locked then
+		S.idleStillT = S.idleStillT + dt
+	else
+		S.idleStillT = 0
+	end
+
+	local moveDir, sx, sy = getMoveDirWorld()
+	local m = sqrt(sx * sx + sy * sy)
+	if m > 1 then
+		m = 1
+	end
+
+	local draining = false
+	if S.sprint and m > 0.1 and not S.crouch and not locked then
+		S.stamina = max(0, S.stamina - CFG.Stamina.SprintDrain * dt)
+		draining = true
+	elseif S.wallSide ~= 0 then
+		S.stamina = max(0, S.stamina - CFG.Parkour.WallRunStaminaRate * dt)
+		draining = true
+	elseif S.ledgeHang then
+		S.stamina = max(0, S.stamina - CFG.Parkour.LedgeStaminaRate * dt)
+		draining = true
+	end
+
+	if draining then
+		S.staminaRegenCD = CFG.Stamina.RegenDelay
+		if S.stamina <= CFG.Stamina.ExhaustedThreshold then
+			S.exhausted = true
+			if S.sprint then
+				setSprint(false)
+			end
+			if S.ledgeHang and not S.mgActive then
+				S.ledgeHang = false
+				S.ledgeCD = S.t
+				AudioEngine.playAction("LedgeFail", 0.9, 0.05, rootPart)
+			end
+		end
+	else
+		if S.staminaRegenCD > 0 then
+			S.staminaRegenCD = max(0, S.staminaRegenCD - dt)
+		else
+			local rate = S.crouch and CFG.Stamina.CrouchRegenRate or CFG.Stamina.RegenRate
+			S.stamina = min(CFG.Stamina.Max, S.stamina + rate * dt)
+			if S.exhausted and S.stamina >= CFG.Stamina.RecoveryThreshold then
+				S.exhausted = false
+				syncToggles()
+			end
+		end
+	end
+
+	S.hurtFlash = S.hurtFlash * exp(-4.5 * dt)
+	if S.hurtMuffleT > 0 then
+		S.hurtMuffleT = max(0, S.hurtMuffleT - dt)
+	end
+
+	local velNow = rootPart.AssemblyLinearVelocity
+	AudioEngine.updateAtmosphere(dt, S.stamina, S.hp, velNow.Magnitude, S.swimW, S.hurtMuffleT, S.exhausted)
+	VisualFX.updatePostFX(dt, S.hurtFlash, S.stamina, S.exhausted, S.hp)
+
+	local fatigue2 = clamp((CFG.Stamina.Stage2Threshold - S.stamina) / 25, 0, 1)
+	local vigAlpha = lerp(1, S.exhausted and 0.60 or 0.80, fatigue2)
+	vigAlpha = min(vigAlpha, 1 - S.hurtFlash * 0.45)
+	vignette.BackgroundTransparency = vigAlpha
+
+	local stamShow = S.stamina < 99.5
+	stamBg.BackgroundTransparency = approach(stamBg.BackgroundTransparency, not stamShow, 8, dt)
+	stamFill.BackgroundTransparency = stamBg.BackgroundTransparency * 0.8
+	stamFill.Size = UDim2.fromScale(clamp(S.stamina / CFG.Stamina.Max, 0, 1), 1)
+	stamFill.BackgroundColor3 = S.exhausted and CFG.Visuals.DangerColor or (S.stamina < 30 and CFG.Visuals.WarnColor or ACC)
+
+	local W = C.ws
+	if W.written == nil or abs(hum.WalkSpeed - W.written) > 0.05 then
+		W.base = hum.WalkSpeed
+	end
+	local exhMult = S.exhausted and CFG.Movement.ExhaustedSpeedScale or 1
+	W.mult = lerp(W.mult, ((S.sprint and not S.crouch and not S.zoom) and CFG.Movement.SprintMultiplier or 1) * exhMult, damp(6, dt))
+	if abs(W.mult - 1) < 0.002 then
+		W.mult = 1
+	end
+	local tgt = W.base * W.mult
+	if abs(hum.WalkSpeed - tgt) > 0.01 then
+		hum.WalkSpeed = tgt
+	end
+	W.written = hum.WalkSpeed
+	local sprintAmt = clamp((W.mult - 1) / (CFG.Movement.SprintMultiplier - 1), 0, 1)
+
+	if S.ledgeHang then
+		rootPart.AssemblyLinearVelocity = V3(0, 0, 0)
+		if abs(sx) > 0.2 and not S.mgActive then
+			local rightWall = S.ledgeNormal:Cross(V3(0, 1, 0)).Unit
+			local rp = makeRayParams()
+			local nextPos = S.ledgePos + rightWall * (sx * CFG.Parkour.LedgeShimmySpeed * dt)
+			if Workspace:Raycast(nextPos + V3(0, 1.5, 0), -S.ledgeNormal * 2.5, rp) then
+				S.ledgePos = nextPos
+				S.shimmyPh = S.shimmyPh + dt * 9 * abs(sx)
+				local shIdx = floor(S.shimmyPh / PI)
+				if shIdx ~= S.shimmyStepIdx then
+					S.shimmyStepIdx = shIdx
+					AudioEngine.playAction("LedgeShimmy", 0.85, 0.08, rootPart)
+				end
+			end
+		end
+	elseif S.vaultT > 0 then
+		S.vaultT = max(0, S.vaultT - dt)
+		local k = 1 - (S.vaultT / max(S.vaultDur, 0.01))
+		local e = sstep(k)
+		local arc = sin(k * PI) * (S.vaultKind == "mantle" and 0.9 or 1.35)
+		local posNow = S.vaultStart:Lerp(S.vaultEnd, e) + V3(0, arc, 0)
+		rootPart.CFrame = CF(posNow) * ANG(0, S.bodyYaw, 0)
+		rootPart.AssemblyLinearVelocity = V3(0, 0, 0)
+	elseif not locked then
+		local cm = 1 - (1 - CFG.Movement.CrouchSpeedScale) * S.crouchW
+		hum:Move(moveDir * (m > 0.05 and cm or 0), false)
+		if S.jumpHeld then
+			hum.Jump = true
+		end
+		if S.airMomentum.Magnitude > 1 and S.airW > 0.2 then
+			S.airMomentum = S.airMomentum * exp(-CFG.Movement.AirDragRate * dt)
+			local curV = rootPart.AssemblyLinearVelocity
+			local hCur = V3(curV.X, 0, curV.Z)
+			if S.airMomentum.Magnitude > hCur.Magnitude then
+				local blended = hCur:Lerp(S.airMomentum, 0.75)
+				rootPart.AssemblyLinearVelocity = V3(blended.X, curV.Y, blended.Z)
+			end
+		end
+	end
+
+	if S.slideT > 0 then
+		S.slideT = S.slideT - dt
+		local rp = makeRayParams()
+		local floorHit = Workspace:Raycast(rootPart.Position, V3(0, -6, 0), rp)
+		local slopeBoost = 0
+		if floorHit and floorHit.Normal.Y < 0.98 then
+			local downSlope = V3(floorHit.Normal.X, 0, floorHit.Normal.Z)
+			if downSlope.Magnitude > 0.01 then
+				slopeBoost = downSlope.Unit:Dot(S.slideDir) * CFG.Parkour.SlideSlopeBoost * dt
+			end
+		end
+		local k = clamp(S.slideT / CFG.Parkour.SlideDuration, 0, 1)
+		local matP = floorHit and (MAT_PHYSICS[floorHit.Material] or DEFAULT_MAT_PHYS) or DEFAULT_MAT_PHYS
+		local curSpd = (lerp(CFG.Parkour.SlideMinSpeed, CFG.Parkour.SlideSpeed, k) + slopeBoost * 10) * matP.slideMult
+		local vy = rootPart.AssemblyLinearVelocity.Y
+		rootPart.AssemblyLinearVelocity = V3(S.slideDir.X * curSpd, vy, S.slideDir.Z * curSpd)
+		if S.slideT <= 0 or not floorHit then
+			S.slideT = 0
+			if canStand() then
+				S.crouch = false
+			end
+			syncToggles()
+		end
+	end
+
+	if S.dashT > 0 then
+		S.dashT = S.dashT - dt
+		local vy = max(rootPart.AssemblyLinearVelocity.Y, 2)
+		rootPart.AssemblyLinearVelocity = V3(S.dashDir.X * CFG.Parkour.DashSpeed, vy, S.dashDir.Z * CFG.Parkour.DashSpeed)
+	end
+
+	if S.sprint then
+		if m < 0.1 then
+			S.sprintIdle = S.sprintIdle + dt
+			if S.sprintIdle > CFG.Movement.SprintIdleTimeout then
+				setSprint(false)
+			end
+		else
+			S.sprintIdle = 0
+		end
+	end
+
+	S.crouchW = lerp(S.crouchW, S.crouch and 1 or 0, damp(S.crouch and 9 or 7, dt))
+	if C.r15 then
+		if S.crouchW > 0.003 then
+			hum.HipHeight = C.hipBase * (1 - 0.42 * S.crouchW)
+			C.hhDirty = true
+		elseif C.hhDirty then
+			hum.HipHeight = C.hipBase
+			C.hhDirty = false
+		end
+	end
+
+	local vel = rootPart.AssemblyLinearVelocity
+	local hv = V3(vel.X, 0, vel.Z)
+	local bf = V3(-sin(S.bodyYaw), 0, -cos(S.bodyYaw))
+	local br = V3(cos(S.bodyYaw), 0, -sin(S.bodyYaw))
+	local vfR, vsR = hv:Dot(bf), hv:Dot(br)
+	local cmd = clamp(hum.MoveDirection.Magnitude * 5, 0, 1)
+	local a2 = damp(14, dt)
+	S.spd = lerp(S.spd, hv.Magnitude * cmd, a2)
+	S.vf = lerp(S.vf, vfR * cmd, a2)
+	S.vs = lerp(S.vs, vsR * cmd, a2)
+	S.af = lerp(S.af, clamp((vfR - S.lastVf) / dt, -150, 150), damp(9, dt))
+	S.as = lerp(S.as, clamp((vsR - S.lastVs) / dt, -150, 150), damp(9, dt))
+	S.lastVf = vfR
+	S.lastVs = vsR
+	local sp = max(S.spd, 0.5)
+	S.dirF = lerp(S.dirF, clamp(S.vf / sp, -1, 1), damp(12, dt))
+	S.dirS = lerp(S.dirS, clamp(S.vs / sp, -1, 1), damp(12, dt))
+	local faT = S.dirF
+	if abs(faT) < 0.25 then
+		faT = 0.25 * (faT >= 0 and 1 or -1)
+	end
+	S.fa = lerp(S.fa, faT, damp(10, dt))
+
+	local rp = makeRayParams()
+	local floorHit = Workspace:Raycast(rootPart.Position, V3(0, -CFG.Movement.SlopeRayLength, 0), rp)
+	local upT, downT = 0, 0
+	if floorHit then
+		local dotF = floorHit.Normal:Dot(bf)
+		upT = clamp(-dotF, 0, 0.75)
+		downT = clamp(dotF, 0, 0.75)
+	end
+	S.slopeUp = lerp(S.slopeUp, upT, damp(10, dt))
+	S.slopeDown = lerp(S.slopeDown, downT, damp(10, dt))
+
+	if CFG.Parkour.EnableStepUp and not locked and S.airW < 0.2 and S.slideT <= 0 and S.vaultT <= 0 and m > 0.2 and (S.t - S.stepUpCD) > 0.22 then
+		local feetY = rootPart.Position.Y - (C.r15 and (C.hipBase + 1.0) or 3.0)
+		local lowHit = Workspace:Raycast(V3(rootPart.Position.X, feetY + 0.45, rootPart.Position.Z), moveDir * CFG.Parkour.StepUpReach, rp)
+		local highClear = not Workspace:Raycast(V3(rootPart.Position.X, feetY + CFG.Parkour.StepUpMaxHeight + 0.6, rootPart.Position.Z), moveDir * (CFG.Parkour.StepUpReach + 0.4), rp)
+		if lowHit and highClear and abs(lowHit.Normal.Y) < 0.35 then
+			local stepDown = Workspace:Raycast(V3(lowHit.Position.X, feetY + CFG.Parkour.StepUpMaxHeight + 0.4, lowHit.Position.Z) + moveDir * 0.45, V3(0, -(CFG.Parkour.StepUpMaxHeight + 0.3), 0), rp)
+			if stepDown and stepDown.Normal.Y > 0.75 then
+				local dy = stepDown.Position.Y - feetY
+				if dy > 0.25 and dy <= CFG.Parkour.StepUpMaxHeight then
+					S.stepUpCD = S.t
+					rootPart.CFrame = rootPart.CFrame + V3(0, dy + 0.15, 0) + moveDir * 0.35
+					AudioEngine.playMaterialStep(stepDown.Material, 0.55, 1.12, rootPart)
+				end
+			end
+		end
+	end
+
+	S.wallSliding = false
+	if CFG.Parkour.EnableWallSlide and inAir and not locked and not S.ledgeHang and S.wallSide == 0 and S.vaultT <= 0 and vel.Y < CFG.Parkour.WallSlideMinFall and sy > 0.2 then
+		local slideHit = Workspace:Raycast(rootPart.Position + V3(0, 0.8, 0), bf * 2.1, rp)
+		if slideHit and abs(slideHit.Normal.Y) < 0.22 then
+			S.wallSliding = true
+			local clampedY = max(vel.Y, CFG.Parkour.WallSlideMaxFall)
+			rootPart.AssemblyLinearVelocity = V3(vel.X * 0.7, clampedY, vel.Z * 0.7)
+			S.peakFall = min(S.peakFall, 26)
+			S.wallSlideSoundT = S.wallSlideSoundT + dt
+			if S.wallSlideSoundT >= 0.18 then
+				S.wallSlideSoundT = 0
+				AudioEngine.playCloth(0.28, rootPart)
+				AudioEngine.playMaterialStep(slideHit.Material, 0.30, 0.85, rootPart)
+			end
+		end
+	end
+	S.wallSlideW = approach(S.wallSlideW, S.wallSliding, 14, dt)
+
+	local wallFront = Workspace:Raycast(rootPart.Position + V3(0, C.baseEye * 0.7, 0), bf * CFG.Movement.WallBraceRayLength, rp)
+	local braceT = wallFront and clamp(1 - (wallFront.Distance / CFG.Movement.WallBraceRayLength), 0, 1) or 0
+	S.wallBraceW = lerp(S.wallBraceW, braceT, damp(12, dt))
+
+	local g = S.spd / max(W.base, 4)
+	S.moveW = lerp(S.moveW, sstep((S.spd - 0.6) / 2.5), damp(12, dt))
+	S.runK = lerp(S.runK, sstep((g - 0.42) / 0.5), damp(8, dt))
+	S.sprintK = lerp(S.sprintK, sstep((g - 1.12) / 0.22), damp(8, dt))
+	local cyc = S.spd / lerp(7.5, 13, clamp(g, 0, 1.4) / 1.4)
+	S.phase = S.phase + dt * TAU * cyc
+
+	local idx = floor((S.phase - PI / 2) / PI)
+	if idx ~= S.stepIdx then
+		S.stepIdx = idx
+		if S.airW < 0.3 and S.moveW > 0.3 and S.slideT <= 0 and S.wallSide == 0 and not S.ledgeHang then
+			footstep(idx % 2 == 0 and 1 or -1)
+		end
+	end
+
+	local inAir = st == HST.Freefall or st == HST.Jumping
+	if inAir and S.vaultT <= 0 and not S.ledgeHang then
+		S.airT = S.airT + dt
+		S.peakFall = max(S.peakFall, -vel.Y)
+		if S.peakFall > 36 then
+			S.rumble = max(S.rumble, clamp((S.peakFall - 36) / 60, 0, 1) * 0.55)
+		end
+
+		if CFG.Parkour.EnableLedgeGrab and not locked and S.airT > 0.15 and vel.Y < 8 and sy > 0.1 and (S.t - S.ledgeCD) > CFG.Parkour.LedgeGrabCooldown then
+			local fwd = V3(-sin(S.yaw), 0, -cos(S.yaw))
+			local wallHit = Workspace:Raycast(rootPart.Position + V3(0, 2.2, 0), fwd * 2.5, rp)
+			local headClear = not Workspace:Raycast(rootPart.Position + V3(0, 4.3, 0), fwd * 2.5, rp)
+			if wallHit and headClear and abs(wallHit.Normal.Y) < 0.25 then
+				local downLedge = Workspace:Raycast(V3(wallHit.Position.X, rootPart.Position.Y + 4.2, wallHit.Position.Z) + fwd * 0.8, V3(0, -4.0, 0), rp)
+				if downLedge and downLedge.Normal.Y > 0.72 then
+					local dy = downLedge.Position.Y - rootPart.Position.Y
+					if dy >= 0.4 and dy <= 3.2 then
+						S.ledgeHang = true
+						S.ledgeNormal = wallHit.Normal
+						S.ledgePos = V3(wallHit.Position.X, downLedge.Position.Y - 2.35, wallHit.Position.Z) + wallHit.Normal * 1.45
+						S.wallSide = 0
+						S.wallT = 0
+						AudioEngine.playAction("LedgeGrab", 1.0, 0.05, rootPart)
+						AudioEngine.playCloth(0.75, rootPart)
+						S.sh.parkour.pos:push(V3(0, -2.5, 0.8))
+						S.sh.parkour.rot:push(V3(0.8, 0, 0))
+					end
+				end
+			end
+		end
+
+		if CFG.Parkour.EnableWallRun and not S.ledgeHang and not locked and S.airT > 0.08 and sy > 0.2 and (S.t - S.wallCD) > CFG.Parkour.WallRunCooldown and S.wallT < CFG.Parkour.WallRunMaxTime and vel.Y > -45 then
+			local right = V3(cos(S.yaw), 0, -sin(S.yaw))
+			local hitR = Workspace:Raycast(rootPart.Position, right * CFG.Parkour.WallRunReach, rp)
+			local hitL = Workspace:Raycast(rootPart.Position, -right * CFG.Parkour.WallRunReach, rp)
+			local chosen, side = nil, 0
+			if hitR and abs(hitR.Normal.Y) < 0.22 then
+				chosen, side = hitR, 1
+			elseif hitL and abs(hitL.Normal.Y) < 0.22 then
+				chosen, side = hitL, -1
+			end
+
+			if chosen and (chosen.Instance ~= S.lastWallInst or S.wallSide == side) then
+				if S.wallSide == 0 then
+					S.sh.parkour.rot:push(V3(0, 0, -side * 0.7))
+					AudioEngine.playMaterialStep(chosen.Material, 0.90, 1.10, rootPart)
+				end
+				S.wallSide = side
+				S.wallNormal = chosen.Normal
+				S.lastWallInst = chosen.Instance
+				S.wallT = S.wallT + dt
+				S.wallStepT = S.wallStepT + dt
+				if S.wallStepT >= 0.22 then
+					S.wallStepT = 0
+					AudioEngine.playMaterialStep(chosen.Material, 0.55, 1.15, rootPart)
+				end
+				local tangent = chosen.Normal:Cross(V3(0, 1, 0)).Unit
+				if tangent:Dot(V3(-sin(S.yaw), 0, -cos(S.yaw))) < 0 then
+					tangent = -tangent
+				end
+				local targetVel = tangent * CFG.Parkour.WallRunSpeed
+				rootPart.AssemblyLinearVelocity = V3(targetVel.X, max(vel.Y, -CFG.Parkour.WallRunMaxFall), targetVel.Z)
+				S.peakFall = 0
+			else
+				S.wallSide = 0
+			end
+		else
+			S.wallSide = 0
+		end
+	elseif not inAir and not S.ledgeHang then
+		if S.airT > 0.14 then
+			onLand(S.peakFall)
+		end
+		S.airT = 0
+		S.peakFall = 0
+		S.wallSide = 0
+		S.wallT = 0
+	end
+
+	local airOn = S.airT > 0.08 and S.wallSide == 0 and S.vaultT <= 0 and not S.ledgeHang
+	S.airW = lerp(S.airW, airOn and 1 or 0, damp(airOn and 16 or 12, dt))
+	S.vy = lerp(S.vy, vel.Y, damp(12, dt))
+	S.riseK = sstep((S.vy + 12) / 34)
+
+	local rollPitch = 0
+	if S.rollT > 0 then
+		S.rollT = max(0, S.rollT - dt)
+		local k = 1 - (S.rollT / S.rollDur)
+		rollPitch = -k * TAU
+	end
+
+	S.seatW  = approach(S.seatW, seated, 8, dt)
+	S.climbW = approach(S.climbW, climbing, 10, dt)
+	S.swimW  = approach(S.swimW, swimming, 6, dt)
+	S.toolW  = approach(S.toolW, C.tool ~= nil and not seated and not S.ledgeHang, 9, dt)
+	S.deadW  = approach(S.deadW, S.dead, 2.2, dt)
+	S.zoomW  = approach(S.zoomW, S.zoom and not S.dead, 11, dt)
+	S.slideW = approach(S.slideW, S.slideT > 0, 14, dt)
+	S.wallW  = approach(S.wallW, S.wallSide ~= 0, 12, dt)
+	S.ledgeW = approach(S.ledgeW, S.ledgeHang, 15, dt)
+	S.vaultW = approach(S.vaultW, S.vaultT > 0, 18, dt)
+	S.dashW  = approach(S.dashW, S.dashT > 0, 16, dt)
+	S.rollW  = approach(S.rollW, S.rollT > 0, 16, dt)
+
+	S.cph = S.cph + dt * abs(vel.Y) * 0.7
+	if climbing and abs(vel.Y) > 1 then
+		local cIdx = floor(S.cph / PI)
+		if cIdx ~= S.climbStepIdx then
+			S.climbStepIdx = cIdx
+			AudioEngine.playAction("ClimbRung", 0.85, 0.08, rootPart)
+		end
+	end
+
+	S.sph = S.sph + dt * (2.2 + S.spd * 0.18)
+	if swimming and S.spd > 1.5 then
+		local sIdx = floor(S.sph / PI)
+		if sIdx ~= S.swimStepIdx then
+			S.swimStepIdx = sIdx
+			AudioEngine.playAction("WaterSplash", 0.55, 0.10, rootPart)
+		end
+	end
+
+	if S.t - S.dashCD >= CFG.Parkour.DashCooldown and btn.dash.cooldown and not S.exhausted then
+		syncToggles()
+	end
+
+	local mo = sh.motion
+	local ar = clamp(S.af * 0.00045, -0.05, 0.05)
+	local wallTilt = S.wallW * (S.wallSide ~= 0 and -S.wallSide or 0) * 0.24
+	local slideTilt = S.slideW * -0.10
+	mo.rot.target = V3(
+		ar - 0.022 * S.sprintK * S.moveW - 0.06 * S.slideW,
+		0,
+		clamp(-S.vs * 0.0022 + S.yawRate * 0.0065 - S.as * 0.0004, -0.09, 0.09) + wallTilt + slideTilt
+	)
+	mo.pos.target = V3(
+		clamp(S.yawRate * 0.003, -0.05, 0.05),
+		-clamp(S.pitchRate, -6, 6) * 0.003,
+		clamp(S.af * 0.0006, -0.07, 0.07)
+	)
+	S.landS:step(dt)
+	S.jumpS:step(dt)
+	S.recoil:step(dt)
+	S.sway.target = V3(clamp(-S.pitchRate * 0.02, -0.3, 0.3), clamp(S.yawRate * 0.02, -0.35, 0.35), 0)
+	S.sway:step(dt)
+
+	local ph, rk, sk, mw = S.phase, S.runK, S.sprintK, S.moveW
+	local k = mw * (1 - S.airW) * (1 - 0.45 * S.crouchW) * (1 - 0.65 * S.zoomW) * (1 - S.slideW) * (1 - S.wallW) * (1 - S.ledgeW) * CFG.Camera.BobbingScale
+	local aV = lerp(lerp(0.028, 0.055, rk), 0.090, sk)
+	local aX = lerp(lerp(0.028, 0.045, rk), 0.070, sk)
+	local aR = lerp(lerp(0.008, 0.015, rk), 0.028, sk)
+	local aP = lerp(lerp(0.004, 0.008, rk), 0.016, sk)
+	local aZ = lerp(0.012, 0.040, rk)
+	local bobP = V3(aX * sin(ph) * k, aV * cos(2 * ph) * k, aZ * sin(2 * ph) * k)
+	local bobR = V3(aP * cos(2 * ph) * k, aR * 0.8 * sin(ph) * k, -aR * sin(ph) * k + noise(t * 3.3, 0.37) * 0.006 * sk * k)
+
+	local fatigue1 = clamp((CFG.Stamina.Stage1Threshold - S.stamina) / 25, 0, 1)
+	local bi = (1 - mw) * (1 - S.airW) * (1 - 0.55 * S.zoomW)
+	local stress = 1 + (1 - S.hp) * 1.6 + fatigue1 * 1.1 + fatigue2 * 1.4
+	local bt = t * (1.4 + (1 - S.hp) * 1.2 + fatigue1 * 1.5)
+	local idleP = V3(noise(t * 0.35, 1.37) * 0.012 * bi, sin(bt - 0.4) * 0.010 * stress * bi * (1 + 0.4 * S.crouchW), 0)
+	local idleR = V3(
+		sin(bt) * 0.0035 * stress * bi + noise(t * 0.5, 2.71) * 0.003 * bi,
+		noise(t * 0.3, 5.13) * 0.003 * bi,
+		noise(t * 0.35, 9.77) * 0.004 * bi
+	)
+
+	local sw, cl = S.swimW, S.climbW
+	local waterP = V3(0, sin(t * 1.7) * 0.05 * sw, 0)
+	local waterR = V3(sin(t * 1.2 + 1) * 0.012, noise(t * 0.5, 3.3) * 0.02, sin(t * 1.05) * 0.03) * sw
+	local climbP = V3(sin(S.cph) * 0.025 * cl, 0, 0)
+	local climbR = V3(0, 0, sin(S.cph) * 0.03 * cl)
+
+	local sprintP = V3(noise(t * 9, 0.77), noise(t * 11, 1.91), 0) * (0.012 * sk * mw + 0.018 * S.slideW)
+	S.rumble = S.rumble * exp(-5 * dt)
+	local ra = S.rumble
+	local rumP = V3(noise(t * 38, 1.13), noise(t * 41, 2.27), 0) * (0.05 * ra)
+	local rumR = V3(noise(t * 35, 3.31) * 0.03, noise(t * 37, 4.43) * 0.02, noise(t * 33, 5.59) * 0.045) * ra
+
+	local dw = S.deadW
+	local deadP = V3(0, -1.1 * dw, 0)
+	local deadR = V3(-0.25 * dw, 0, 1.25 * dw)
+
+	local pos, rot = V3(0, 0, 0), V3(0, 0, 0)
+	for _, s in pairs(sh) do
+		pos = pos + s.pos:step(dt)
+		rot = rot + s.rot:step(dt)
+	end
+	pos = pos + bobP + idleP + waterP + climbP + sprintP + rumP
+	rot = rot + bobR + idleR + waterR + climbR + rumR
+	local shakeMult = CFG.Camera.ShakeScale * (1 - 0.5 * S.zoomW)
+	pos = pos * shakeMult
+	rot = rot * shakeMult
+
+	local downK = sstep(clamp(-S.camPitch / CFG.Camera.PitchLimit, 0, 1))
+	local eyeFwd = CFG.Camera.EyeForward + CFG.Camera.EyeDownForward * (downK ^ 1.15)
+	local eyeUp = CFG.Camera.EyeDownUp * downK
+	pos = pos + deadP + V3(0, eyeUp, -eyeFwd)
+	rot = rot + deadR
+
+	local crouchDrop = C.r15 and (0.35 * S.slideW) or (1.05 * S.crouchW + 0.35 * S.slideW)
+	local rollDrop = sin(clamp(S.rollT / max(S.rollDur, 0.01), 0, 1) * PI) * 1.45
+	local eye = rootPart.Position + V3(0, C.baseEye - crouchDrop - rollDrop, 0)
+	if dw > 0.01 and C.head and C.head.Parent then
+		eye = eye:Lerp(C.head.Position, dw)
+	end
+
+	S.fovKick = S.fovKick * exp(-6 * dt)
+	local fallF = CFG.Camera.DynamicFOV and (clamp(-S.vy, 0, 100) / 100 * CFG.Camera.FallFOVBoost * S.airW) or 0
+	local sprintFov = CFG.Camera.DynamicFOV and (CFG.Camera.SprintFOVBoost * (sprintAmt * mw + 0.6 * S.slideW + 0.4 * S.wallW)) or 0
+	local baseFov = lerp(CFG.Camera.BaseFOV, CFG.Camera.ZoomFOV, S.zoomW)
+	local stamPulse = fatigue2 > 0 and sin(t * 5) * 1.4 * fatigue2 or 0
+	local tf = baseFov + sprintFov + fallF + S.fovKick + stamPulse - 4 * S.crouchW - 10 * dw
+	CurrentCamera.FieldOfView = lerp(CurrentCamera.FieldOfView, tf, damp(9, dt))
+
+	local leanTarget = (CFG.Lean.Enabled and not S.dead and not S.ledgeHang and S.slideW < 0.2) and S.leanDir or 0
+	S.leanSpring.target = leanTarget
+	local leanVal = S.leanSpring:step(dt)
+	local leanOffset = V3(leanVal * CFG.Lean.Offset, -abs(leanVal) * 0.14, 0)
+	local leanRoll = -leanVal * CFG.Lean.Angle
+
+	AudioEngine.updateAcoustics(dt, eye, rp)
+	AudioEngine.updateStateTransitions(S.stamina, S.exhausted, climbing, inAir, rootPart)
+	CurrentCamera.CFrame = CF(eye) * ANG(0, S.camYaw + rot.Y, 0) * CF(pos + leanOffset) * ANG(S.camPitch + rot.X + rollPitch, 0, rot.Z + leanRoll)
+
+	if S.flashlight then
+		VisualFX.ensureFlashlight(CurrentCamera)
+		if VisualFX.LightPart then
+			VisualFX.LightPart.CFrame = CurrentCamera.CFrame * CF(0.25, -0.2, -0.4)
+		end
+	end
+	if crossRing then
+		local spread = 16 + S.spd * 0.45 + S.airW * 10 - S.zoomW * 8
+		crossRing.Size = UDim2.fromOffset(spread, spread)
+		crossRingStroke.Transparency = lerp(0.75, 0.35, S.zoomW)
+	end
+
+	for _, part in ipairs(C.hide) do
+		part.LocalTransparencyModifier = 1
+	end
+
+	if S.inspectT > 0 then
+		S.inspectT = max(0, S.inspectT - dt)
+	end
+
+	if CFG.Visuals.ShowStatusHUD and statusPill.Visible then
+		local modeText = "СТОЙКА"
+		local modeCol = Color3.fromRGB(220, 228, 236)
+		if S.ledgeHang then
+			modeText = "ВИС НА УСТУПЕ"
+			modeCol = ACC
+		elseif S.wallSide ~= 0 then
+			modeText = "БЕГ ПО СТЕНЕ"
+			modeCol = ACC
+		elseif S.slideT > 0 then
+			modeText = "ПОДКАТ"
+			modeCol = ACC
+		elseif S.vaultT > 0 then
+			modeText = "ПАРКУР"
+			modeCol = ACC
+		elseif S.rollT > 0 then
+			modeText = "КУВЫРОК"
+			modeCol = ACC
+		elseif S.dashT > 0 then
+			modeText = "РЫВОК"
+			modeCol = ACC
+		elseif S.exhausted then
+			modeText = "ИСТОЩЕНИЕ"
+			modeCol = CFG.Visuals.DangerColor
+		elseif S.crouch then
+			modeText = "ПРИСЕД"
+		elseif S.sprint and S.moveW > 0.2 then
+			modeText = "СПРИНТ"
+		elseif S.moveW > 0.2 then
+			modeText = "ШАГ"
+		end
+		local rigName = C.r15 and "R15" or "R6"
+		statusLabel.Text = string.format("%s  |  %d ST/S  |  %s", rigName, floor(S.spd + 0.5), modeText)
+		statusLabel.TextColor3 = modeCol
+	end
+
+	local ext = stopBaseAnimations()
+	if not ext then
+		applyPose(computePose(t))
+	end
+end
+
+local function steppedSync()
+	if not C.ready then
+		return
+	end
+	if not stopBaseAnimations() then
+		applyPose(computePose(S.t))
+	end
+end
+
+local RIG = {
+	R15 = {
+		root = "Root", waist = "Waist", neck = "Neck",
+		rSh = "RightShoulder", lSh = "LeftShoulder", rEl = "RightElbow", lEl = "LeftElbow",
+		rWr = "RightWrist", lWr = "LeftWrist", rHip = "RightHip", lHip = "LeftHip",
+		rKn = "RightKnee", lKn = "LeftKnee", rAnk = "RightAnkle", lAnk = "LeftAnkle",
+	},
+	R6 = {
+		root = "RootJoint", neck = "Neck",
+		rSh = "Right Shoulder", lSh = "Left Shoulder", rHip = "Right Hip", lHip = "Left Hip",
+	},
+}
+
+local function disableDefaultControls()
+	task.spawn(function()
+		local ps = LocalPlayer:WaitForChild("PlayerScripts")
+		local mod = ps:WaitForChild("PlayerModule", 20)
+		if mod then
+			local ok, pm = pcall(require, mod)
+			if ok and pm and pm.GetControls then
+				pcall(function()
+					pm:GetControls():Disable()
+				end)
+			end
+		end
+	end)
+end
+
+local function setupCharacter(char)
+	for _, c in ipairs(C.conns or {}) do
+		c:Disconnect()
+	end
+	C = { conns = {}, char = char, ready = false }
+	local keepLight = S.flashlight
+	S = freshState()
+	S.flashlight = keepLight
+	mgFrame.Visible = false
+	for _, tr in pairs(touches) do
+		if tr.kind == "stick" then
+			stickEnd()
+		end
+	end
+	syncToggles()
+	disableDefaultControls()
+
+	local hum = char:WaitForChild("Humanoid", 15)
+	local rootPart = char:WaitForChild("HumanoidRootPart", 15)
+	if not hum or not rootPart then
+		return
+	end
+	local r15 = hum.RigType == Enum.HumanoidRigType.R15
+	if r15 then
+		char:WaitForChild("LeftFoot", 10)
+		char:WaitForChild("RightHand", 10)
+	else
+		char:WaitForChild("Torso", 10)
+		char:WaitForChild("Left Leg", 10)
+	end
+	task.wait()
+
+	AudioEngine.muteDefaultCharacterSounds(rootPart)
+
+	local function conn(sig, fn)
+		C.conns[#C.conns + 1] = sig:Connect(fn)
+	end
+
+	local byName = {}
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			byName[d.Name] = d
+		end
+	end
+	local J = {}
+	for key, nm in pairs(r15 and RIG.R15 or RIG.R6) do
+		local m = byName[nm]
+		if m then
+			local rot = m.C0 - m.C0.Position
+			J[key] = { m = m, rot = rot, inv = rot:Inverse() }
+		end
+	end
+
+	local head = char:FindFirstChild("Head")
+	C.hum = hum
+	C.root = rootPart
+	C.head = head
+	C.r15 = r15
+	C.J = J
+	C.hipBase = hum.HipHeight
+	C.drop = r15 and hum.HipHeight * 0.42 or 0.42
+	C.baseEye = head and clamp(head.Position.Y - rootPart.Position.Y, CFG.Camera.HeadHeightMin, CFG.Camera.HeadHeightMax) or CFG.Camera.DefaultEyeHeight
+	C.ws = { base = hum.WalkSpeed, mult = 1, written = nil }
+	C.animator = hum:FindFirstChildOfClass("Animator")
+	C.lastHp = hum.Health
+	S.hp = clamp(hum.Health / max(hum.MaxHealth, 1), 0, 1)
+	local _, ry = rootPart.CFrame:ToEulerAnglesYXZ()
+	S.yaw = ry
+	S.camYaw = ry
+	S.bodyYaw = ry
+
+	hum.AutoRotate = false
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+
+	local function refreshHide()
+		local list = {}
+		for _, d in ipairs(char:GetDescendants()) do
+			if d:IsA("BasePart") and (d.Name == "Head" or d:FindFirstAncestorOfClass("Accessory")) then
+				list[#list + 1] = d
+			end
+		end
+		C.hide = list
+	end
+	refreshHide()
+	conn(char.DescendantAdded, function(d)
+		if d:IsA("Animator") and d.Parent == hum then
+			C.animator = d
+		end
+		task.defer(refreshHide)
+	end)
+
+	local function killAnimate()
+		local an = char:FindFirstChild("Animate")
+		if an and an:IsA("LocalScript") then
+			an.Disabled = true
+		end
+	end
+	killAnimate()
+	conn(char.ChildAdded, function(ch)
+		if ch.Name == "Animate" then
+			task.defer(killAnimate)
+		end
+		if ch:IsA("Tool") then
+			C.tool = ch
+			onEquip()
+			conn(ch.Activated, onToolUse)
+		end
+	end)
+	conn(char.ChildRemoved, function(ch)
+		if ch == C.tool then
+			C.tool = nil
+			AudioEngine.playCloth(0.28, rootPart)
+		end
+	end)
+	local tool = char:FindFirstChildOfClass("Tool")
+	if tool then
+		C.tool = tool
+		conn(tool.Activated, onToolUse)
+	end
+
+	conn(hum.StateChanged, function(_, new)
+		if new == HST.Jumping then
+			onJump()
+		end
+	end)
+	conn(hum.HealthChanged, function(h)
+		local d = C.lastHp - h
+		C.lastHp = h
+		S.hp = clamp(h / max(hum.MaxHealth, 1), 0, 1)
+		if d > 0.5 then
+			onHurt(d)
+		end
+	end)
+	conn(hum.Died, function()
+		S.dead = true
+		S.crouch = false
+		S.sprint = false
+		S.jumpHeld = false
+		S.zoom = false
+		S.freeLook = false
+		S.slideT = 0
+		S.dashT = 0
+		S.vaultT = 0
+		S.wallSide = 0
+		S.rollT = 0
+		S.ledgeHang = false
+		S.mgActive = false
+		mgFrame.Visible = false
+		S.stickX = 0
+		S.stickY = 0
+		syncToggles()
+	end)
+
+	C.ready = true
+end
+
+do
+	local pg = LocalPlayer:WaitForChild("PlayerGui")
+	local function hook(g)
+		if g.Name == "TouchGui" and g:IsA("ScreenGui") then
+			g.Enabled = false
+			g:GetPropertyChangedSignal("Enabled"):Connect(function()
+				if g.Enabled then
+					g.Enabled = false
+				end
+			end)
+		end
+	end
+	for _, g in ipairs(pg:GetChildren()) do
+		hook(g)
+	end
+	pg.ChildAdded:Connect(hook)
+end
+
+if UserInputService.MouseEnabled and not UserInputService.TouchEnabled then
+	UserInputService.MouseIconEnabled = false
+end
+
+RunService.Stepped:Connect(steppedSync)
+RunService:BindToRenderStep("EpicFP_Update", Enum.RenderPriority.Camera.Value + 1, step)
+LocalPlayer.CharacterAdded:Connect(setupCharacter)
+if LocalPlayer.Character then
+	task.spawn(setupCharacter, LocalPlayer.Character)
+end
